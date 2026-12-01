@@ -3681,3 +3681,8 @@ SELECT role_id, module_id, 37 FROM role_permissions WHERE permission_id = 7 AND 
 DELETE FROM role_permissions WHERE permission_id = 7 AND module_id IN (1, 2, 3, 4, 5);
 
 UPDATE permissions SET modules = '[\"8\",\"6\",\"16\",\"17\",\"24\",\"18\",\"19\",\"25\",\"22\",\"20\",\"23\",\"21\",\"31\",\"14\",\"15\",\"36\",\"37\",\"35\",\"34\",\"39\"]' WHERE id = 7;
+
+-- 01/12/2026 --
+INSERT INTO `permissions` (`name`, `modules`) VALUES
+('bypass_closed_order', '[\"1\",\"2\"]'),
+('revert_over_threshold', '[\"6\"]');
