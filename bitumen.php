@@ -1262,7 +1262,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         
         $('#declarationDate').flatpickr({
             dateFormat: "d-m-Y",
-            defaultDate: today
+            defaultDate: today,
+            maxDate: "today"
         });
 
         $('#declarationTime').flatpickr({
@@ -1504,6 +1505,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#addModal').find('#batchDrum').val("").trigger('change');
             $('#addModal').find('#remarks').val('');
             $('#addModal').find('#stockTakeNo').val('');
+            // Refresh max so a page left open past midnight allows the new day
+            $('#declarationDate')[0]._flatpickr.set('maxDate', new Date());
             $('#declarationDate')[0]._flatpickr.setDate(today);
             $('#declarationTime')[0]._flatpickr.clear();
             $('#addModal').find('#datetime').val('');

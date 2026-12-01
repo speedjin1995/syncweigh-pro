@@ -46,7 +46,12 @@ if (empty($_POST["remarks"])) {
 if (empty($_POST["datetime"])) {
     $declarationDatetime = null;
 } else {
-    $declarationDatetime = DateTime::createFromFormat('d-m-Y H:i', $_POST["datetime"])->format('Y-m-d H:i:s');
+    $declarationDt = DateTime::createFromFormat('d-m-Y H:i', $_POST["datetime"]);
+    if ($declarationDt === false) {
+        echo json_encode(array("status" => "failed", "message" => "Invalid declaration date/time"));
+        exit;
+    }
+    $declarationDatetime = $declarationDt->format('Y-m-d H:i:s');
 }
 
 # Processing for 60/70 data
@@ -929,6 +934,10 @@ else
 function getStockTakeOverlapError($db, $plant, $batchDrum, $datetime, $excludeId = 0, $origDatetime = null) {
     if (empty($datetime)) {
         return "Declaration date/time is required";
+    }
+
+    if (strtotime($datetime) > time()) {
+        return "Declaration date/time cannot be in the future (now " . date('d-m-Y H:i') . ")";
     }
 
     $describe = function($row) {
