@@ -30,6 +30,7 @@ if(isset($_POST['userID'])){
                 $message['height'] = $row['height'];
                 $message['diameter'] = $row['diameter'];
                 $message['supplier_id'] = $row['supplier_id'];
+                $message['use_sg'] = $row['use_sg'];
             }
             
             echo json_encode(
