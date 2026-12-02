@@ -3186,6 +3186,17 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $sel.select2({ dropdownParent: $('#bitumenTable'), width: '100%' });
         }
         $sel.val(value).trigger('change.select2');
+
+        // Same custom styling as the other Select2 elements in addModal
+        $sel.next('.select2-container').find('.select2-selection--single').css({
+            'padding-top': '4px',
+            'padding-bottom': '4px',
+            'height': 'auto'
+        });
+        $sel.next('.select2-container').find('.select2-selection__arrow').css({
+            'padding-top': '33px',
+            'height': 'auto'
+        });
     }
 
     function loadBitumenLevels(plantId, batchDrum){
