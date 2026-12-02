@@ -3682,12 +3682,7 @@ DELETE FROM role_permissions WHERE permission_id = 7 AND module_id IN (1, 2, 3, 
 
 UPDATE permissions SET modules = '[\"8\",\"6\",\"16\",\"17\",\"24\",\"18\",\"19\",\"25\",\"22\",\"20\",\"23\",\"21\",\"31\",\"14\",\"15\",\"36\",\"37\",\"35\",\"34\",\"39\"]' WHERE id = 7;
 
--- 01/12/2026 --
-INSERT INTO `permissions` (`name`, `modules`) VALUES
-('bypass_closed_order', '[\"1\",\"2\"]'),
-('revert_over_threshold', '[\"6\"]');
-
--- 02/12/2026 --
+-- 22/11/2026 --
 ALTER TABLE `Bitumen` ADD `remarks` TEXT NULL AFTER `batch_drum`;
 
 ALTER TABLE `Bitumen_Log` ADD `remarks` TEXT NULL AFTER `batch_drum`;
@@ -3726,6 +3721,7 @@ END
 $$
 DELIMITER ;
 
+-- 22/11/2026 --
 ALTER TABLE `Bitumen` ADD `stock_take_no` VARCHAR(50) NULL AFTER `id`;
 
 ALTER TABLE `Bitumen_Log` ADD `stock_take_no` VARCHAR(50) NULL AFTER `bitumen_id`;
@@ -3869,6 +3865,7 @@ END
 $$
 DELIMITER ;
 
+-- 24/11/2026 --
 ALTER TABLE `Product` ADD `description2` VARCHAR(255) NULL AFTER `description`;
 
 ALTER TABLE `Product_Log` ADD `description2` VARCHAR(255) NULL AFTER `description`;
@@ -3907,6 +3904,7 @@ END
 $$
 DELIMITER ;
 
+-- 25/11/2026 --
 ALTER TABLE `Sales_Order` ADD `closed_date` DATETIME NULL DEFAULT NULL AFTER `status`;
 ALTER TABLE `Sales_Order_Log` ADD `closed_date` DATETIME NULL DEFAULT NULL AFTER `status`;
 
@@ -3986,6 +3984,7 @@ DELIMITER ;
 UPDATE `Sales_Order` SET closed_date = modified_date WHERE status IN ('Close','Closed');
 UPDATE `Purchase_Order` SET closed_date = modified_date WHERE status IN ('Close','Closed');
 
+-- 26/11/2026 --
 ALTER TABLE `Company` ADD `closed_order_days` INT NOT NULL DEFAULT 30 AFTER `links`;
 ALTER TABLE `Company_Log` ADD `closed_order_days` INT NULL DEFAULT NULL AFTER `links`;
 
@@ -4015,8 +4014,10 @@ END
 $$
 DELIMITER ;
 
+-- 26/11/2026 --
 UPDATE permissions SET modules = JSON_ARRAY_APPEND(modules, '$', '35') WHERE id = 19 AND NOT JSON_CONTAINS(modules, '"35"');
 
+-- 27/11/2026 --
 CREATE TABLE `message_resource` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `message_key_code` text NOT NULL,
@@ -4256,3 +4257,8 @@ INSERT INTO `modules` (`id`, `name`, `category`) VALUES
 (40, 'Translation', 'Setting');
 
 UPDATE permissions SET modules = JSON_ARRAY_APPEND(modules, '$', '40') WHERE id IN (5, 6, 7) AND NOT JSON_CONTAINS(modules, '"40"');
+
+-- 02/12/2026 --
+INSERT INTO `permissions` (`name`, `modules`) VALUES
+('bypass_closed_order', '[\"1\",\"2\"]'),
+('revert_over_threshold', '[\"6\"]');
