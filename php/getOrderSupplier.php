@@ -2,6 +2,7 @@
 session_start();
 require_once "db_connect.php";
 require_once "requires/lookup.php";
+require_once "requires/permissions.php";
 
 if(isset($_POST['type'])){
 	$type = filter_input(INPUT_POST, 'type', FILTER_SANITIZE_STRING);
@@ -235,13 +236,18 @@ if(isset($_POST['type'])){
         $exDel = '';
         $converted_order_supplier_unitId = '';
         $remarks = '';
+        $orderStatus = null;
+
+        // Users who may bypass a closed order also load closed SO/PO details
+        $canBypassClosed = hasPermission('Weighing', ['bypass_closed_order']);
+        $statusFilter = $canBypassClosed ? "status IN ('Open','Close','Closed')" : "status='Open'";
 
         // $previousRecordsTag = true;
         $count = 1;
-    
+
         if ($type == 'Purchase'){
             //if ($update_stmt = $db->prepare("SELECT * FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND plant_code=? AND status='Open' AND deleted='0'")) {
-            if ($update_stmt = $db->prepare("SELECT * FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND supplier_code=? AND status='Open' AND deleted='0'")) {
+            if ($update_stmt = $db->prepare("SELECT * FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND supplier_code=? AND ".$statusFilter." AND deleted='0'")) {
                 //$update_stmt->bind_param('sss', $code, $material, $plant);
                 $update_stmt->bind_param('sss', $code, $material, $supplier);
                 
@@ -275,8 +281,9 @@ if(isset($_POST['type'])){
                         $converted_order_supplier_unitId = $row['converted_unit'];
                         $unitPrice = $row['unit_price'];
                         $remarks = $row['remarks'];
+                        $orderStatus = $row['status'];
                     }
-    
+
                     // $empQuery = "SELECT * FROM Weight WHERE status = '0' AND purchase_order = '$code' AND transaction_status = '$type' ORDER BY id ASC"; 
                     // $empRecords = mysqli_query($db, $empQuery);
                     // if (mysqli_num_rows($empRecords) == 0) { // Check if records exist
@@ -311,7 +318,7 @@ if(isset($_POST['type'])){
                     // $message['previousRecordsTag'] = $previousRecordsTag;
 
                     // No open PO matched: flag it if the same PO exists but is closed
-                    $message['order_closed'] = false;
+                    $message['order_closed'] = $canBypassClosed && ($orderStatus == 'Close' || $orderStatus == 'Closed');
                     $message['days_closed'] = null;
                     if ($result->num_rows == 0 && $closed_stmt = $db->prepare("SELECT status, DATEDIFF(NOW(), closed_date) AS days_closed FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND supplier_code=? AND deleted='0' LIMIT 1")) {
                         $closed_stmt->bind_param('sss', $code, $material, $supplier);
@@ -335,7 +342,7 @@ if(isset($_POST['type'])){
             }
         }else{
             //if ($update_stmt = $db->prepare("SELECT * FROM Sales_Order WHERE order_no=? AND product_code=? AND plant_code=?  AND status='Open' AND deleted='0'")) {
-            if ($update_stmt = $db->prepare("SELECT * FROM Sales_Order WHERE order_no=? AND product_code=? AND customer_code=? AND status='Open' AND deleted='0'")) {
+            if ($update_stmt = $db->prepare("SELECT * FROM Sales_Order WHERE order_no=? AND product_code=? AND customer_code=? AND ".$statusFilter." AND deleted='0'")) {
                 //$update_stmt->bind_param('sss', $code, $material, $plant);
                 $update_stmt->bind_param('sss', $code, $material, $customer);
                 
@@ -369,7 +376,8 @@ if(isset($_POST['type'])){
                         $converted_order_supplier_unitId = $row['converted_unit'];
                         $unitPrice = $row['unit_price'];
                         $remarks = $row['remarks'];
-                    }  
+                        $orderStatus = $row['status'];
+                    }
     
                     // $empQuery = "SELECT * FROM Weight WHERE status = '0' AND purchase_order = '$code' AND transaction_status = '$type' ORDER BY id ASC"; 
                     // $empRecords = mysqli_query($db, $empQuery);
@@ -405,7 +413,7 @@ if(isset($_POST['type'])){
                     // $message['previousRecordsTag'] = $previousRecordsTag;
 
                     // No open SO matched: flag it if the same SO exists but is closed
-                    $message['order_closed'] = false;
+                    $message['order_closed'] = $canBypassClosed && ($orderStatus == 'Close' || $orderStatus == 'Closed');
                     $message['days_closed'] = null;
                     if ($result->num_rows == 0 && $closed_stmt = $db->prepare("SELECT status, DATEDIFF(NOW(), closed_date) AS days_closed FROM Sales_Order WHERE order_no=? AND product_code=? AND customer_code=? AND deleted='0' LIMIT 1")) {
                         $closed_stmt->bind_param('sss', $code, $material, $customer);

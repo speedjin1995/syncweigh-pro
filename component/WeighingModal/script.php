@@ -22,6 +22,7 @@
     let closedOrderSubmissionBlocked = false;
     let closedOrderLabel = 'Sales Order';
     let closedOrderMessage = 'The Sales Order close, please contact Admin';
+    const canBypassClosedOrder = <?= hasPermission('Weighing', ['bypass_closed_order']) ? 'true' : 'false' ?>;
     let editLoading = false;
     let salesOption = $('#salesOrder option').clone();
     let purchaseOption = $('#purchaseOrder option').clone();
@@ -570,7 +571,10 @@
                 $('#addModal').find('#bypassReason').val($('#bypassModal').find('#reason').val());
                 $('#spinnerLoading').show();
                 $.post('php/weight.php', $('#weightForm').serialize(), function(data){
-                    var obj = JSON.parse(data); 
+                    var obj = parseWeightResponse(data);
+                    if (obj === null) {
+                        return;
+                    }
                     if(obj.status === 'success'){
                         <?php
                             if(isset($_GET['weight'])){
@@ -585,14 +589,10 @@
                         $("#successBtn").click();
                     }
                     else if(obj.status === 'failed'){
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
+                        showWeightFail(obj.message);
                     }
                     else{
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', 'Failed to save');
-                        $("#failBtn").click();
+                        showWeightFail('Failed to save');
                     }
                 });
             }
@@ -2618,14 +2618,19 @@
 
     // Checking for Close SO/PO
     function setClosedOrderSubmissionState(isBlocked, orderLabel, daysClosed) {
-        closedOrderSubmissionBlocked = isBlocked === true || isBlocked == '1';
+        var isClosed = isBlocked === true || isBlocked == '1';
+        closedOrderSubmissionBlocked = isClosed && !canBypassClosedOrder;
         closedOrderLabel = orderLabel || 'Sales Order';
         closedOrderMessage = 'The ' + closedOrderLabel + ' close, please contact Admin';
         if (daysClosed !== undefined && daysClosed !== null && daysClosed !== '') {
             closedOrderMessage += ' (closed ' + daysClosed + ' day(s) ago)';
         }
-        $('#closedSalesOrderWarning strong').text(closedOrderMessage);
-        $('#closedSalesOrderWarning').toggle(closedOrderSubmissionBlocked);
+        if (isClosed && canBypassClosedOrder) {
+            $('#closedSalesOrderWarning strong').text('The ' + closedOrderLabel + ' is closed. You have permission to continue.');
+        } else {
+            $('#closedSalesOrderWarning strong').text(closedOrderMessage);
+        }
+        $('#closedSalesOrderWarning').toggle(isClosed);
         $('#submitWeightPrint, #submitWeightCancel, #submitWeight').prop('disabled', closedOrderSubmissionBlocked);
     }
 
@@ -2746,6 +2751,20 @@
         }, 400);
     }
 
+    function showWeightFail(message) {
+        $('#spinnerLoading').hide();
+        alert(message);
+    }
+
+    function parseWeightResponse(data) {
+        try {
+            return JSON.parse(data);
+        } catch (e) {
+            showWeightFail('Unexpected server response:' + String.fromCharCode(10) + String(data).replace(/<[^>]*>/g, '').trim().substring(0, 300));
+            return null;
+        }
+    }
+
     function showAppAlert(message) {
         $("#failBtn").attr('data-toast-text', message);
         $("#failBtn").click();
@@ -2781,7 +2800,10 @@
                 applyPendingManualWeightReason();
                 $('#spinnerLoading').show();
                 $.post('php/weight.php', $('#weightForm').serialize(), function(data){
-                    var obj = JSON.parse(data); 
+                    var obj = parseWeightResponse(data);
+                    if (obj === null) {
+                        return;
+                    }
                     if(obj.status === 'success'){
                         <?php
                             if(isset($_GET['weight'])){
@@ -2796,14 +2818,10 @@
                         $("#successBtn").click();
                     }
                     else if(obj.status === 'failed'){
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
+                        showWeightFail(obj.message);
                     }
                     else{
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', 'Failed to save');
-                        $("#failBtn").click();
+                        showWeightFail('Failed to save');
                     }
                 });
                 }, 'Close', clearPendingManualWeightReason);
@@ -2844,7 +2862,10 @@
                 applyPendingManualWeightReason();
                 $('#spinnerLoading').show();
                 $.post('php/weight.php', $('#weightForm').serialize(), function(data){
-                    var obj = JSON.parse(data); 
+                    var obj = parseWeightResponse(data);
+                    if (obj === null) {
+                        return;
+                    }
                     if(obj.status === 'success'){
                         $('#spinnerLoading').hide();
                         $('#addModal').modal('hide');
@@ -2906,14 +2927,10 @@
                         });
                     }
                     else if(obj.status === 'failed'){
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
+                        showWeightFail(obj.message);
                     }
                     else{
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', 'Failed to save');
-                        $("#failBtn").click();
+                        showWeightFail('Failed to save');
                     }
                 });
                 }, 'Close', clearPendingManualWeightReason);
@@ -2955,7 +2972,10 @@
                 applyPendingManualWeightReason();
                 $('#spinnerLoading').show();
                 $.post('php/weight.php', $('#weightForm').serialize(), function(data){
-                    var obj = JSON.parse(data); 
+                    var obj = parseWeightResponse(data);
+                    if (obj === null) {
+                        return;
+                    }
                     if(obj.status === 'success'){
                         $('#spinnerLoading').hide();
                         $('#addModal').modal('hide');
@@ -2981,14 +3001,10 @@
                         });
                     }
                     else if(obj.status === 'failed'){
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
+                        showWeightFail(obj.message);
                     }
                     else{
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', 'Failed to save');
-                        $("#failBtn").click();
+                        showWeightFail('Failed to save');
                     }
                 });
                 }, 'Close', clearPendingManualWeightReason);

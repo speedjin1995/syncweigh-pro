@@ -253,6 +253,18 @@ $supplier = $db->query("SELECT * FROM Supplier WHERE status = '0' ORDER BY name 
                                                                                 </div>
                                                                             </div>
 
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3" id="useSgRow" style="display:none">
+                                                                                <div class="row">
+                                                                                    <label for="useSg" class="col-sm-4 col-form-label">Temperature (SG)</label>
+                                                                                    <div class="col-sm-8">
+                                                                                        <select id="useSg" name="useSg" class="form-select select2">
+                                                                                            <option value="N">No</option>
+                                                                                            <option value="Y">Yes</option>
+                                                                                        </select>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+
                                                                             <input type="hidden" class="form-control" id="id" name="id">                                                                 
                                                                         </div>
                                                                     </div>
@@ -729,6 +741,14 @@ $supplier = $db->query("SELECT * FROM Supplier WHERE status = '0' ORDER BY name 
                 $('#supplierRow').hide();
                 $('#addModal').find('#supplier').val('').trigger('change');
             }
+
+            // Temperature (SG) only applies to Bitumen / PG 76
+            if ($(this).val() === 'Bitumen' || $(this).val() === 'PG 76') {
+                $('#useSgRow').show();
+            } else {
+                $('#useSgRow').hide();
+                $('#addModal').find('#useSg').val('N').trigger('change');
+            }
         });
 
         $('#addAsset').on('click', function(){
@@ -741,6 +761,7 @@ $supplier = $db->query("SELECT * FROM Supplier WHERE status = '0' ORDER BY name 
             $('#addModal').find('#diameter').val("");
             $('#addModal').find('#height').val("");
             $('#addModal').find('#supplier').val("").trigger('change');
+            $('#addModal').find('#useSg').val("N").trigger('change');
 
             // Remove Validation Error Message
             $('#addModal .is-invalid').removeClass('is-invalid');
@@ -844,6 +865,7 @@ $supplier = $db->query("SELECT * FROM Supplier WHERE status = '0' ORDER BY name 
                 $('#addModal').find('#diameter').val(obj.message.diameter || '');
                 $('#addModal').find('#height').val(obj.message.height || '');
                 $('#addModal').find('#supplier').val(obj.message.supplier_id || '').trigger('change');
+                $('#addModal').find('#useSg').val(obj.message.use_sg || 'N').trigger('change');
 
                 // Initialize all Select2 elements in the modal
                 $('#addModal .select2').select2({

@@ -1798,6 +1798,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="temp"]').val();
             var level = row.find('select[id^="level"]').val();
             var height = (parseFloat(row.find('input[id^="bitumenHeight"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="assetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -1809,7 +1810,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="sixtyseventy"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalSixtySeventy").trigger('change');
                 });
@@ -1828,6 +1829,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = $(this).val();
             var level = row.find('select[id^="level"]').val();
             var height = (parseFloat(row.find('input[id^="bitumenHeight"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="assetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -1839,7 +1841,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="sixtyseventy"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalSixtySeventy").trigger('change');
                 });
@@ -1858,6 +1860,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="temp"]').val();
             var level = $(this).val();
             var height = (parseFloat(row.find('input[id^="bitumenHeight"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="assetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -1869,7 +1872,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="sixtyseventy"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalSixtySeventy").trigger('change');
                 });
@@ -2451,6 +2454,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="pg76Temp"]').val();
             var level = row.find('input[id^="pg76Level"]').val();
             var height = (parseFloat(row.find('input[id^="pg76Height"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="pg76AssetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -2462,7 +2466,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="pgSeventySix"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalPg76").trigger('change');
                 });
@@ -2481,6 +2485,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = $(this).val();
             var level = row.find('input[id^="pg76Level"]').val();
             var height = (parseFloat(row.find('input[id^="pg76Height"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="pg76AssetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -2492,7 +2497,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="pgSeventySix"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalPg76").trigger('change');
                 });
@@ -2511,6 +2516,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="pg76Temp"]').val();
             var level = $(this).val();
             var height = (parseFloat(row.find('input[id^="pg76Height"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="pg76AssetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -2522,7 +2528,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="pgSeventySix"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalPg76").trigger('change');
                 });
@@ -3034,12 +3040,13 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         return actualLevel;
     }
 
-    function calculateBitumenWeight(plantId, batchDrum, level, temp, callback){
+    function calculateBitumenWeight(plantId, batchDrum, level, temp, assetId, callback){
         $.post('php/calculateBitumen.php', {
             plantId: plantId,
             batchDrum: batchDrum,
             level: level,
-            temp: temp
+            temp: temp,
+            assetId: assetId
         }, function(data)
         {
             var obj = JSON.parse(data);
@@ -3179,6 +3186,17 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $sel.select2({ dropdownParent: $('#bitumenTable'), width: '100%' });
         }
         $sel.val(value).trigger('change.select2');
+
+        // Same custom styling as the other Select2 elements in addModal
+        $sel.next('.select2-container').find('.select2-selection--single').css({
+            'padding-top': '4px',
+            'padding-bottom': '4px',
+            'height': 'auto'
+        });
+        $sel.next('.select2-container').find('.select2-selection__arrow').css({
+            'padding-top': '33px',
+            'height': 'auto'
+        });
     }
 
     function loadBitumenLevels(plantId, batchDrum){
