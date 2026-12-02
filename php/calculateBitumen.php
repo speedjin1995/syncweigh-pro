@@ -8,6 +8,7 @@ if(isset($_POST['plantId'], $_POST['batchDrum'], $_POST['level'], $_POST['temp']
     $batchDrum = filter_input(INPUT_POST, 'batchDrum', FILTER_SANITIZE_STRING);
     $level = filter_input(INPUT_POST, 'level', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
     $temp = filter_input(INPUT_POST, 'temp', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
+    $assetId = isset($_POST['assetId']) ? intval($_POST['assetId']) : 0;
 
     // Convert $level from mm to cm first
     $levelCm = floatval($level) / 10;
@@ -46,8 +47,25 @@ if(isset($_POST['plantId'], $_POST['batchDrum'], $_POST['level'], $_POST['temp']
                 }
 
                 $volume = getVolumeFromLevel($db, $calculationIdLevel, $level);
-                // $sg = getSG($db, $calculationIdSG, $temp);
-                $sg=1; 
+
+                // Asset "Temperature (SG)" flag: Y = multiply volume by SG, otherwise level only
+                $useSg = 'N';
+                if ($asset_stmt = $db->prepare("SELECT use_sg FROM Assets WHERE id = ? AND deleted = 0 LIMIT 1")) {
+                    $asset_stmt->bind_param("i", $assetId);
+                    if ($asset_stmt->execute()) {
+                        $assetRow = $asset_stmt->get_result()->fetch_assoc();
+                        if ($assetRow && $assetRow['use_sg'] === 'Y') {
+                            $useSg = 'Y';
+                        }
+                    }
+                    $asset_stmt->close();
+                }
+
+                if ($useSg === 'Y') {
+                    $sg = getSG($db, $calculationIdSG, $temp);
+                } else {
+                    $sg = 1;
+                }
                 $tcf = getTCF($db, $calculationIdSG, $temp);
 
                 if ($volume === null || $sg === null) {
