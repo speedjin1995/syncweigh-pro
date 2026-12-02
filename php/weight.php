@@ -2,6 +2,7 @@
 session_start();
 require_once 'db_connect.php';
 require_once 'requires/lookup.php';
+require_once 'requires/permissions.php';
 require_once 'services/InventoryService.php';
 
 if(!isset($_SESSION['id'])){
@@ -679,7 +680,9 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
                 $editReason = $existing_weight['edit_reason'] ?? null;
             }
 
-            if ($transactionStatus == 'Sales') {
+            $canBypassClosedOrder = hasPermission('Weighing', ['bypass_closed_order']);
+
+            if (!$canBypassClosedOrder && $transactionStatus == 'Sales') {
                 if ($closed_so_stmt = $db->prepare("SELECT status FROM Sales_Order WHERE order_no=? AND customer_code=? AND product_code=? AND deleted='0' LIMIT 1")) {
                     $closed_so_stmt->bind_param('sss', $purchaseOrder, $customerCode, $productCode);
                     $closed_so_stmt->execute();
@@ -700,7 +703,7 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
                 }
             }
 
-            if ($transactionStatus == 'Purchase') {
+            if (!$canBypassClosedOrder && $transactionStatus == 'Purchase') {
                 if ($closed_po_stmt = $db->prepare("SELECT status FROM Purchase_Order WHERE po_no=? AND supplier_code=? AND raw_mat_code=? AND deleted='0' LIMIT 1")) {
                     $closed_po_stmt->bind_param('sss', $purchaseOrder, $supplierCode, $rawMaterialCode);
                     $closed_po_stmt->execute();

@@ -748,6 +748,7 @@ if ($user != null && $user != ''){
     var userRole = '<?=$role ?>';
     var permissions = <?= json_encode($_SESSION['permissions']) ?>;
     var isSADMIN = <?= json_encode($_SESSION['roles'] == 'SADMIN') ?>;
+    var canRevertOverThreshold = isSADMIN || !!(permissions['Accounting'] && permissions['Accounting']['Sales Order (SO)'] && permissions['Accounting']['Sales Order (SO)'].includes('revert_over_threshold'));
 
     $(function () {
         const today = new Date();
@@ -883,7 +884,7 @@ if ($user != null && $user != ''){
                     render: function (data, type, row) {
                         var buttons = `<div class="row g-1 d-flex">`;
                         var balanceValue = parseFloat(row.converted_balance);
-                        var disableRevert = (row.status == 'Close' || row.status == 'Closed') && !isNaN(balanceValue) && balanceValue < -20.0;
+                        var disableRevert = (row.status == 'Close' || row.status == 'Closed') && !isNaN(balanceValue) && balanceValue < -20.0 && !canRevertOverThreshold;
 
                         if (isSADMIN || (permissions['Accounting'] && permissions['Accounting']['Sales Order (SO)'] && permissions['Accounting']['Sales Order (SO)'].includes('edit'))){
                             buttons += `
@@ -1019,7 +1020,7 @@ if ($user != null && $user != ''){
                         render: function (data, type, row) {
                             var buttons = `<div class="row g-1 d-flex">`;
                             var balanceValue = parseFloat(row.converted_balance);
-                            var disableRevert = (row.status == 'Close' || row.status == 'Closed') && !isNaN(balanceValue) && balanceValue < -20.0;
+                            var disableRevert = (row.status == 'Close' || row.status == 'Closed') && !isNaN(balanceValue) && balanceValue < -20.0 && !canRevertOverThreshold;
 
                             if (isSADMIN || (permissions['Accounting'] && permissions['Accounting']['Sales Order (SO)'] && permissions['Accounting']['Sales Order (SO)'].includes('edit'))){
                                 buttons += `

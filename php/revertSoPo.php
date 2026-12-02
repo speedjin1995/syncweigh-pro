@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db_connect.php';
+require_once 'requires/permissions.php';
 
 $username = $_SESSION["username"];
 
@@ -28,7 +29,7 @@ if(isset($_POST['userID'], $_POST['type'])){
 				exit;
 			}
 
-			if (($order['status'] == 'Close' || $order['status'] == 'Closed') && (float)$order['converted_balance'] < -20.0) {
+			if (($order['status'] == 'Close' || $order['status'] == 'Closed') && (float)$order['converted_balance'] < -20.0 && !hasModulePermission('Accounting', 'Sales Order (SO)', ['revert_over_threshold'])) {
 				echo json_encode(
 					array(
 						"status"=> "failed",
