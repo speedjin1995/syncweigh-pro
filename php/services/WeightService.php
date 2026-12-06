@@ -18,7 +18,7 @@ class WeightService
 {
     // Transfer file columns; the browser gets this list too, so the file, preview and import stay in step
     const COLUMNS = ['SourcePlant', 'SourceTicketNo', 'TransactionStatus', 'TransactionDate', 'VehicleNo', 'CustomerCode', 'SupplierCode', 'ProductCode', 'RawMatCode',
-        'TransporterCode', 'SOPONo', 'DeliveryNo', 'ExDel', 'SupplierOrderWeight', 'GrossWeight', 'GrossDate', 'TareWeight', 'TareDate', 'Remarks'];
+        'TransporterCode', 'SOPONo', 'DeliveryNo', 'ExDel', 'SupplierWeight', 'GrossWeight', 'GrossDate', 'TareWeight', 'TareDate', 'Remarks'];
 
     // File column => [table, code field, Lists sheet column]. Fixed map: table names never come from input.
     const MASTER_LISTS = [
@@ -38,7 +38,7 @@ class WeightService
         $this->db = $db;
     }
 
-    /* ---------------- Master lists ---------------- */
+    /* ---------------- Public ---------------- */
 
     /**
      * Active code/name pairs per master column: ['CustomerCode' => [['code' => .., 'name' => ..], ..], ..]
@@ -59,8 +59,6 @@ class WeightService
         }
         return $lists;
     }
-
-    /* ---------------- Export ---------------- */
 
     /**
      * Complete, non-cancelled records for the given ids, as transfer file rows.
@@ -93,11 +91,10 @@ class WeightService
                 $exDel = 'Delivered';
             }
 
+            // Sales takes order weight from the SO on import, so only Purchase exports a supplier weight
+            $supplierWeight = '';
             if ($row['transaction_status'] == 'Purchase') {
-                $supplierOrderWeight = $row['supplier_weight'];
-            }
-            else {
-                $supplierOrderWeight = $row['order_weight'];
+                $supplierWeight = $row['supplier_weight'];
             }
 
             $rows[] = [
@@ -114,7 +111,7 @@ class WeightService
                 'SOPONo' => $row['purchase_order'],
                 'DeliveryNo' => $row['delivery_no'],
                 'ExDel' => $exDel,
-                'SupplierOrderWeight' => $supplierOrderWeight,
+                'SupplierWeight' => $supplierWeight,
                 'GrossWeight' => $row['gross_weight1'],
                 'GrossDate' => $row['gross_weight1_date'],
                 'TareWeight' => $row['tare_weight1'],
@@ -126,20 +123,6 @@ class WeightService
 
         return ['rows' => $rows, 'skipped' => count($ids) - count($rows)];
     }
-
-    // "CODE - Name"; the import keeps only the code part
-    private function codeName($code, $name)
-    {
-        if ($code === null || $code === '') {
-            return '';
-        }
-        if ($name === null || $name === '') {
-            return $code;
-        }
-        return $code . ' - ' . $name;
-    }
-
-    /* ---------------- Template ---------------- */
 
     /**
      * Blank transfer workbook with dropdowns from this plant's master data.
@@ -191,71 +174,6 @@ class WeightService
         return $spreadsheet;
     }
 
-    private function addListValidation($sheet, $column, $formula)
-    {
-        $validation = new DataValidation();
-        $validation->setType(DataValidation::TYPE_LIST);
-        $validation->setErrorStyle(DataValidation::STYLE_STOP);
-        $validation->setAllowBlank(true);
-        $validation->setShowDropDown(true);
-        $validation->setShowErrorMessage(true);
-        $validation->setErrorTitle('Invalid value');
-        $validation->setError('Please pick a value from the list.');
-        $validation->setFormula1($formula);
-        $sheet->setDataValidation($column . '2:' . $column . self::TEMPLATE_ROWS, $validation);
-    }
-
-    /* ---------------- Import ---------------- */
-
-    private function cellValue($row, $key)
-    {
-        if (!isset($row[$key]) || $row[$key] === null) {
-            return '';
-        }
-        return trim((string) $row[$key]);
-    }
-
-    // Dropdowns give "CODE - Name"; keep only the code. A plain code passes through.
-    private function codeValue($row, $key)
-    {
-        $value = $this->cellValue($row, $key);
-        $dashPos = strpos($value, ' - ');
-        if ($dashPos !== false) {
-            $value = trim(substr($value, 0, $dashPos));
-        }
-        return $value;
-    }
-
-    // Accepts the export format (Y-m-d H:i:s) and the formats users commonly type in Excel
-    private function parseImportDate($value)
-    {
-        if ($value === '') {
-            return null;
-        }
-        $value = trim(str_replace(['AM', 'PM'], '', $value));
-        $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'd/m/Y H:i:s', 'd/m/Y H:i', 'd-m-Y H:i:s', 'd-m-Y H:i', 'Y-m-d', 'd/m/Y', 'd-m-Y'];
-        foreach ($formats as $format) {
-            $date = DateTime::createFromFormat($format, $value);
-            if ($date !== false) {
-                return $date->format('Y-m-d H:i:s');
-            }
-        }
-        return null;
-    }
-
-    // Returns the first row of a one-param lookup, or null
-    private function findOne($db, $sql, $value)
-    {
-        $found = null;
-        if ($stmt = $db->prepare($sql)) {
-            $stmt->bind_param('s', $value);
-            $stmt->execute();
-            $found = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-        }
-        return $found ? $found : null;
-    }
-
     /**
      * Saves each row in its own transaction. Bad rows go to "errors", good rows still save.
      * Returns ['saved' => array, 'errors' => array].
@@ -302,7 +220,7 @@ class WeightService
             }
             $loadDrum = 'LOAD';
             // Only used for Purchase; Sales takes the order weight from the SO
-            $supplierWeightIn = $this->cellValue($row, 'SupplierOrderWeight');
+            $supplierWeightIn = $this->cellValue($row, 'SupplierWeight');
             $rowError = null;
             $rowField = '';
 
@@ -332,7 +250,7 @@ class WeightService
                 $rowError = 'ExDel must be Ex-Quarry or Delivered';
             }
             if ($rowError !== null) {
-                $errors[] = array("row" => $rowNo, "ticket" => $sourceTicketNo, "field" => $rowField, "reason" => $rowError);
+                $errors[] = $this->rowError($rowNo, $sourceTicketNo, $rowField, $rowError);
                 continue;
             }
 
@@ -359,8 +277,8 @@ class WeightService
             if ($transactionStatus === 'Sales') {
                 $customerCode = $this->codeValue($row, 'CustomerCode');
                 $productCode = $this->codeValue($row, 'ProductCode');
-                $customerRow = $this->findOne($db, "SELECT name FROM Customer WHERE customer_code=? AND status='0' LIMIT 1", $customerCode);
-                $productRow = $this->findOne($db, "SELECT id, name FROM Product WHERE product_code=? AND status='0' LIMIT 1", $productCode);
+                $customerRow = $this->findOne("SELECT name FROM Customer WHERE customer_code=? AND status='0' LIMIT 1", $customerCode);
+                $productRow = $this->findOne("SELECT id, name FROM Product WHERE product_code=? AND status='0' LIMIT 1", $productCode);
 
                 if (!$customerRow) {
                     $rowField = 'CustomerCode';
@@ -379,8 +297,8 @@ class WeightService
             else {
                 $supplierCode = $this->codeValue($row, 'SupplierCode');
                 $rawMatCode = $this->codeValue($row, 'RawMatCode');
-                $supplierRow = $this->findOne($db, "SELECT name FROM Supplier WHERE supplier_code=? AND status='0' LIMIT 1", $supplierCode);
-                $rawMatRow = $this->findOne($db, "SELECT id, name FROM Raw_Mat WHERE raw_mat_code=? AND status='0' LIMIT 1", $rawMatCode);
+                $supplierRow = $this->findOne("SELECT name FROM Supplier WHERE supplier_code=? AND status='0' LIMIT 1", $supplierCode);
+                $rawMatRow = $this->findOne("SELECT id, name FROM Raw_Mat WHERE raw_mat_code=? AND status='0' LIMIT 1", $rawMatCode);
 
                 if (!$supplierRow) {
                     $rowField = 'SupplierCode';
@@ -396,11 +314,9 @@ class WeightService
                     $rawMatId = $rawMatRow['id'];
                 }
             }
-
-            // Unknown vehicle is kept as a manual vehicle: plate saved as typed, same as the Weighing screen's manualVehicle option
-
+            
             if ($rowError === null && $transporterCode !== '') {
-                $transporterRow = $this->findOne($db, "SELECT name FROM Transporter WHERE transporter_code=? AND status='0' LIMIT 1", $transporterCode);
+                $transporterRow = $this->findOne("SELECT name FROM Transporter WHERE transporter_code=? AND status='0' LIMIT 1", $transporterCode);
                 if (!$transporterRow) {
                     $rowField = 'TransporterCode';
                     $rowError = 'Transporter code "' . $transporterCode . '" not found';
@@ -411,7 +327,7 @@ class WeightService
             }
 
             if ($rowError !== null) {
-                $errors[] = array("row" => $rowNo, "ticket" => $sourceTicketNo, "field" => $rowField, "reason" => $rowError);
+                $errors[] = $this->rowError($rowNo, $sourceTicketNo, $rowField, $rowError);
                 continue;
             }
 
@@ -461,18 +377,13 @@ class WeightService
                 $poSupplyWeight = null;
 
                 if ($transactionStatus === 'Sales') {
-                    // Order weight comes from the file (SupplierOrderWeight); fall back to the SO quantity when blank
-                    if (is_numeric($supplierWeightIn)) {
-                        $orderWeight = $supplierWeightIn;
-                    }
-                    else {
-                        $orderWeight = $orderRow['order_quantity'];
-                    }
+                    $orderWeight = $orderRow['order_quantity'];
                     $thisWeight = $nettWeight;
                     $supplierWeight = null;
                     $prodRawCode = $productCode;
                     $prodRawName = $productName;
-                    $sumStmt = $db->prepare("SELECT transaction_status, supplier_weight, nett_weight1 FROM Weight WHERE purchase_order=? AND product_code=? AND product_name=? AND status='0' AND is_complete='Y' AND is_cancel='N'");
+                    $prodRawId = $productId;
+                    $supCustCode = $customerCode;
                 }
                 else {
                     $poSupplyWeight = $orderRow['order_quantity'];
@@ -486,23 +397,11 @@ class WeightService
                     $thisWeight = (float) $supplierWeight;
                     $prodRawCode = $rawMatCode;
                     $prodRawName = $rawMatName;
-                    $sumStmt = $db->prepare("SELECT transaction_status, supplier_weight, nett_weight1 FROM Weight WHERE purchase_order=? AND raw_mat_code=? AND raw_mat_name=? AND status='0' AND is_complete='Y' AND is_cancel='N'");
+                    $prodRawId = $rawMatId;
+                    $supCustCode = $supplierCode;
                 }
 
-                $sumStmt->bind_param('sss', $purchaseOrder, $prodRawCode, $prodRawName);
-                $sumStmt->execute();
-                $sumResult = $sumStmt->get_result();
-                $usedWeight = 0;
-                while ($sumRow = $sumResult->fetch_assoc()) {
-                    if ($sumRow['transaction_status'] == 'Purchase') {
-                        $usedWeight += (float) $sumRow['supplier_weight'];
-                    }
-                    else {
-                        $usedWeight += (float) $sumRow['nett_weight1'];
-                    }
-                }
-                $sumStmt->close();
-
+                $usedWeight = $this->usedWeight($transactionStatus, $purchaseOrder, $prodRawCode, $prodRawName);
                 $currentBalance = $orderQuantity - ($usedWeight + $thisWeight);
                 if ($currentBalance < 0) {
                     throw new Exception('SOPONo|Over the SO/PO quantity: balance before this ticket is ' . ($orderQuantity - $usedWeight) . ', ticket is ' . $thisWeight);
@@ -510,14 +409,9 @@ class WeightService
 
                 // Ticket number from this plant's own series (row locked so parallel saves do not share a number)
                 $prefix = '';
-                if ($prefixStmt = $db->prepare("SELECT prefix FROM status WHERE status=? LIMIT 1")) {
-                    $prefixStmt->bind_param('s', $transactionStatus);
-                    $prefixStmt->execute();
-                    $prefixRow = $prefixStmt->get_result()->fetch_assoc();
-                    $prefixStmt->close();
-                    if ($prefixRow) {
-                        $prefix = $prefixRow['prefix'];
-                    }
+                $prefixRow = $this->findOne("SELECT prefix FROM status WHERE status=? LIMIT 1", $transactionStatus);
+                if ($prefixRow) {
+                    $prefix = $prefixRow['prefix'];
                 }
 
                 if ($transactionStatus === 'Purchase') {
@@ -562,14 +456,13 @@ class WeightService
                 }
 
                 // The weighing screen shows the weight from its UOM column (basic value = weight x KG rate), so fill it as weight.php does
+                $uomRate = $this->kgRate($transactionStatus, $prodRawId);
                 $supplierWeightUom = null;
                 $orderWeightUom = null;
                 if ($transactionStatus === 'Sales') {
-                    $uomRate = (float) getKgConversion($productId, 'SO', $db)['rate'];
                     $orderWeightUom = (float) $orderWeight * $uomRate;
                 }
                 else {
-                    $uomRate = (float) getKgConversion($rawMatId, 'PO', $db)['rate'];
                     $supplierWeightUom = (float) $supplierWeight * $uomRate;
                 }
 
@@ -605,39 +498,7 @@ class WeightService
                 }
                 $counterUpdate->close();
 
-                // SO/PO balance, same rules as weight.php
-                if ($transactionStatus === 'Purchase') {
-                    if ($currentBalance <= 10000) {
-                        $poSoStatus = 'Close';
-                    }
-                    else {
-                        $poSoStatus = 'Open';
-                    }
-                    $prodRawId = $rawMatId;
-                    $updateOrderStmt = $db->prepare("UPDATE Purchase_Order SET converted_balance=?, balance=?, status=? WHERE po_no=? AND raw_mat_code=? AND supplier_code=?");
-                    $supCustCode = $supplierCode;
-                    $conversionType = 'PO';
-                }
-                else {
-                    if ($currentBalance <= 26) {
-                        $poSoStatus = 'Close';
-                    }
-                    else {
-                        $poSoStatus = 'Open';
-                    }
-                    $prodRawId = $productId;
-                    $updateOrderStmt = $db->prepare("UPDATE Sales_Order SET converted_balance=?, balance=?, status=? WHERE order_no=? AND product_code=? AND customer_code=?");
-                    $supCustCode = $customerCode;
-                    $conversionType = 'SO';
-                }
-
-                $kgConversion = getKgConversion($prodRawId, $conversionType, $db);
-                $convertedBalance = $currentBalance * (float) $kgConversion['rate'];
-                $updateOrderStmt->bind_param('ssssss', $convertedBalance, $currentBalance, $poSoStatus, $purchaseOrder, $prodRawCode, $supCustCode);
-                if (!$updateOrderStmt->execute()) {
-                    throw new Exception('SOPONo|' . $updateOrderStmt->error);
-                }
-                $updateOrderStmt->close();
+                $this->saveOrderBalance($transactionStatus, $purchaseOrder, $prodRawCode, $supCustCode, $currentBalance, $uomRate);
 
                 $balanceStmt = $db->prepare("UPDATE Weight SET balance=? WHERE id=?");
                 $balanceStmt->bind_param('si', $currentBalance, $newId);
@@ -657,10 +518,10 @@ class WeightService
                 $db->rollback();
                 $parts = explode('|', $e->getMessage(), 2);
                 if (count($parts) == 2) {
-                    $errors[] = array("row" => $rowNo, "ticket" => $sourceTicketNo, "field" => $parts[0], "reason" => $parts[1]);
+                    $errors[] = $this->rowError($rowNo, $sourceTicketNo, $parts[0], $parts[1]);
                 }
                 else {
-                    $errors[] = array("row" => $rowNo, "ticket" => $sourceTicketNo, "field" => 'Row', "reason" => $e->getMessage());
+                    $errors[] = $this->rowError($rowNo, $sourceTicketNo, 'Row', $e->getMessage());
                 }
             }
         }
@@ -668,21 +529,12 @@ class WeightService
         return ['saved' => $saved, 'errors' => $errors];
     }
 
-    /* ---------------- Cancel ---------------- */
-
     /**
      * Status and completion of a weighing, so the controller can pick the cancel permission. Null when not found.
      */
     public function cancelInfo($id)
     {
-        $info = null;
-        if ($stmt = $this->db->prepare("SELECT transaction_status, is_complete FROM Weight WHERE id=?")) {
-            $stmt->bind_param('s', $id);
-            $stmt->execute();
-            $info = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-        }
-        return $info;
+        return $this->findOne("SELECT transaction_status, is_complete FROM Weight WHERE id=?", $id);
     }
 
     /**
@@ -702,12 +554,11 @@ class WeightService
             }
             $inventory->applyWeighing($oldWeight, -1);
 
-            $cancelFlag = 'Y';
-            $stmt = $db->prepare("UPDATE Weight SET is_complete=?, is_cancel=?, cancel_id=?, cancelled_reason=? WHERE id=?");
+            $stmt = $db->prepare("UPDATE Weight SET is_complete='Y', is_cancel='Y', cancel_id=?, cancelled_reason=? WHERE id=?");
             if (!$stmt) {
                 throw new Exception($db->error);
             }
-            $stmt->bind_param('sssss', $cancelFlag, $cancelFlag, $cancelId, $cancelReason, $id);
+            $stmt->bind_param('sss', $cancelId, $cancelReason, $id);
             if (!$stmt->execute()) {
                 $error = $stmt->error;
                 $stmt->close();
@@ -730,89 +581,212 @@ class WeightService
         return ['status' => 'success', 'message' => 'Deleted'];
     }
 
-    /**
-     * Puts an order's balance, converted balance and status back after one of its weighings is cancelled.
-     * Same rules as weight.php: Purchase counts supplier_weight, Sales counts nett_weight1.
-     */
-    private function recalcOrderBalance(array $weight)
+    /* ---------------- Private ---------------- */
+
+    // "CODE - Name"; the import keeps only the code part
+    private function codeName($code, $name)
     {
-        $db = $this->db;
-        $purchaseOrder = $weight['purchase_order'];
-        if ($weight['transaction_status'] == 'Purchase') {
-            $orderStmt = $db->prepare("SELECT order_quantity FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND supplier_code=? AND deleted='0' LIMIT 1 FOR UPDATE");
-            $orderStmt->bind_param('sss', $purchaseOrder, $weight['raw_mat_code'], $weight['supplier_code']);
-            $usedStmt = $db->prepare("SELECT transaction_status, supplier_weight, nett_weight1 FROM Weight WHERE purchase_order=? AND raw_mat_code=? AND raw_mat_name=? AND status='0' AND is_complete='Y' AND is_cancel='N'");
-            $usedStmt->bind_param('sss', $purchaseOrder, $weight['raw_mat_code'], $weight['raw_mat_name']);
-            $itemRow = $this->findOne($db, "SELECT id FROM Raw_Mat WHERE raw_mat_code=? LIMIT 1", $weight['raw_mat_code']);
-            $closeLimit = 10000;
-            $conversionType = 'PO';
+        if ($code === null || $code === '') {
+            return '';
         }
-        else if ($weight['transaction_status'] == 'Sales') {
-            $orderStmt = $db->prepare("SELECT order_quantity FROM Sales_Order WHERE order_no=? AND product_code=? AND customer_code=? AND deleted='0' LIMIT 1 FOR UPDATE");
-            $orderStmt->bind_param('sss', $purchaseOrder, $weight['product_code'], $weight['customer_code']);
-            $usedStmt = $db->prepare("SELECT transaction_status, supplier_weight, nett_weight1 FROM Weight WHERE purchase_order=? AND product_code=? AND product_name=? AND status='0' AND is_complete='Y' AND is_cancel='N'");
-            $usedStmt->bind_param('sss', $purchaseOrder, $weight['product_code'], $weight['product_name']);
-            $itemRow = $this->findOne($db, "SELECT id FROM Product WHERE product_code=? LIMIT 1", $weight['product_code']);
-            $closeLimit = 26;
-            $conversionType = 'SO';
+        if ($name === null || $name === '') {
+            return $code;
+        }
+        return $code . ' - ' . $name;
+    }
+
+    private function addListValidation($sheet, $column, $formula)
+    {
+        $validation = new DataValidation();
+        $validation->setType(DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(DataValidation::STYLE_STOP);
+        $validation->setAllowBlank(true);
+        $validation->setShowDropDown(true);
+        $validation->setShowErrorMessage(true);
+        $validation->setErrorTitle('Invalid value');
+        $validation->setError('Please pick a value from the list.');
+        $validation->setFormula1($formula);
+        $sheet->setDataValidation($column . '2:' . $column . self::TEMPLATE_ROWS, $validation);
+    }
+
+    private function cellValue($row, $key)
+    {
+        if (!isset($row[$key]) || $row[$key] === null) {
+            return '';
+        }
+        return trim((string) $row[$key]);
+    }
+
+    // Dropdowns give "CODE - Name"; keep only the code. A plain code passes through.
+    private function codeValue($row, $key)
+    {
+        $value = $this->cellValue($row, $key);
+        $dashPos = strpos($value, ' - ');
+        if ($dashPos !== false) {
+            $value = trim(substr($value, 0, $dashPos));
+        }
+        return $value;
+    }
+
+    // Accepts the export format (Y-m-d H:i:s) and the formats users commonly type in Excel
+    private function parseImportDate($value)
+    {
+        if ($value === '') {
+            return null;
+        }
+        $value = trim(str_replace(['AM', 'PM'], '', $value));
+        $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'd/m/Y H:i:s', 'd/m/Y H:i', 'd-m-Y H:i:s', 'd-m-Y H:i', 'Y-m-d', 'd/m/Y', 'd-m-Y'];
+        foreach ($formats as $format) {
+            $date = DateTime::createFromFormat($format, $value);
+            if ($date !== false) {
+                return $date->format('Y-m-d H:i:s');
+            }
+        }
+        return null;
+    }
+
+    // Returns the first row of a one-param lookup, or null
+    private function findOne($sql, $value)
+    {
+        $found = null;
+        if ($stmt = $this->db->prepare($sql)) {
+            $stmt->bind_param('s', $value);
+            $stmt->execute();
+            $found = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+        }
+        return $found ? $found : null;
+    }
+
+    private function rowError($rowNo, $ticket, $field, $reason)
+    {
+        return array("row" => $rowNo, "ticket" => $ticket, "field" => $field, "reason" => $reason);
+    }
+
+    // KG rate of a raw material (Purchase) or product (Sales); see getKgConversion in lookup.php
+    private function kgRate($transactionStatus, $prodRawId)
+    {
+        if ($transactionStatus === 'Purchase') {
+            $type = 'PO';
         }
         else {
-            return;
+            $type = 'SO';
+        }
+        return (float) getKgConversion($prodRawId, $type, $this->db)['rate'];
+    }
+
+    // Weight already counted against an order: active complete rows, Purchase counts supplier_weight, others nett_weight1
+    private function usedWeight($transactionStatus, $purchaseOrder, $prodRawCode, $prodRawName)
+    {
+        if ($transactionStatus === 'Purchase') {
+            $sql = "SELECT transaction_status, supplier_weight, nett_weight1 FROM Weight WHERE purchase_order=? AND raw_mat_code=? AND raw_mat_name=? AND status='0' AND is_complete='Y' AND is_cancel='N'";
+        }
+        else {
+            $sql = "SELECT transaction_status, supplier_weight, nett_weight1 FROM Weight WHERE purchase_order=? AND product_code=? AND product_name=? AND status='0' AND is_complete='Y' AND is_cancel='N'";
         }
 
-        if ($purchaseOrder === null || $purchaseOrder === '') {
-            return;
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            throw new Exception($this->db->error);
         }
-
-        $orderStmt->execute();
-        $orderRow = $orderStmt->get_result()->fetch_assoc();
-        $orderStmt->close();
-        if (!$orderRow) {
-            $usedStmt->close();
-            return;
-        }
-
-        $usedStmt->execute();
-        $usedResult = $usedStmt->get_result();
+        $stmt->bind_param('sss', $purchaseOrder, $prodRawCode, $prodRawName);
+        $stmt->execute();
+        $result = $stmt->get_result();
         $usedWeight = 0;
-        while ($usedRow = $usedResult->fetch_assoc()) {
-            if ($usedRow['transaction_status'] == 'Purchase') {
-                $usedWeight += (float) $usedRow['supplier_weight'];
+        while ($row = $result->fetch_assoc()) {
+            if ($row['transaction_status'] == 'Purchase') {
+                $usedWeight += (float) $row['supplier_weight'];
             }
             else {
-                $usedWeight += (float) $usedRow['nett_weight1'];
+                $usedWeight += (float) $row['nett_weight1'];
             }
         }
-        $usedStmt->close();
+        $stmt->close();
+        return $usedWeight;
+    }
 
-        $balance = (float) $orderRow['order_quantity'] - $usedWeight;
+    // Writes an order's balance, converted balance and Open/Close status, same rules as weight.php
+    private function saveOrderBalance($transactionStatus, $purchaseOrder, $prodRawCode, $supCustCode, $balance, $rate)
+    {
+        if ($transactionStatus === 'Purchase') {
+            $closeLimit = 10000;
+            $sql = "UPDATE Purchase_Order SET converted_balance=?, balance=?, status=?, closed_date=IF(status='Close', NOW(), NULL) WHERE po_no=? AND raw_mat_code=? AND supplier_code=?";
+        }
+        else {
+            $closeLimit = 26;
+            $sql = "UPDATE Sales_Order SET converted_balance=?, balance=?, status=?, closed_date=IF(status='Close', NOW(), NULL) WHERE order_no=? AND product_code=? AND customer_code=?";
+        }
+
         if ($balance <= $closeLimit) {
             $poSoStatus = 'Close';
         }
         else {
             $poSoStatus = 'Open';
         }
-
-        $rate = 1;
-        if ($itemRow) {
-            $kgConversion = getKgConversion($itemRow['id'], $conversionType, $db);
-            $rate = (float) $kgConversion['rate'];
-        }
         $convertedBalance = $balance * $rate;
 
-        if ($weight['transaction_status'] == 'Purchase') {
-            $updateStmt = $db->prepare("UPDATE Purchase_Order SET converted_balance=?, balance=?, status=?, closed_date=IF(status='Close', NOW(), NULL) WHERE po_no=? AND raw_mat_code=? AND supplier_code=?");
-            $updateStmt->bind_param('ssssss', $convertedBalance, $balance, $poSoStatus, $purchaseOrder, $weight['raw_mat_code'], $weight['supplier_code']);
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            throw new Exception($this->db->error);
         }
-        else {
-            $updateStmt = $db->prepare("UPDATE Sales_Order SET converted_balance=?, balance=?, status=?, closed_date=IF(status='Close', NOW(), NULL) WHERE order_no=? AND product_code=? AND customer_code=?");
-            $updateStmt->bind_param('ssssss', $convertedBalance, $balance, $poSoStatus, $purchaseOrder, $weight['product_code'], $weight['customer_code']);
-        }
-        if (!$updateStmt->execute()) {
-            $error = $updateStmt->error;
-            $updateStmt->close();
+        $stmt->bind_param('ssssss', $convertedBalance, $balance, $poSoStatus, $purchaseOrder, $prodRawCode, $supCustCode);
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
             throw new Exception($error);
         }
-        $updateStmt->close();
+        $stmt->close();
+    }
+
+    /**
+     * Puts an order's balance, converted balance and status back after one of its weighings is cancelled.
+     */
+    private function recalcOrderBalance(array $weight)
+    {
+        $purchaseOrder = $weight['purchase_order'];
+        $transactionStatus = $weight['transaction_status'];
+        if ($purchaseOrder === null || $purchaseOrder === '') {
+            return;
+        }
+
+        if ($transactionStatus == 'Purchase') {
+            $prodRawCode = $weight['raw_mat_code'];
+            $prodRawName = $weight['raw_mat_name'];
+            $supCustCode = $weight['supplier_code'];
+            $orderSql = "SELECT order_quantity FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND supplier_code=? AND deleted='0' LIMIT 1 FOR UPDATE";
+            $itemSql = "SELECT id FROM Raw_Mat WHERE raw_mat_code=? LIMIT 1";
+        }
+        else if ($transactionStatus == 'Sales') {
+            $prodRawCode = $weight['product_code'];
+            $prodRawName = $weight['product_name'];
+            $supCustCode = $weight['customer_code'];
+            $orderSql = "SELECT order_quantity FROM Sales_Order WHERE order_no=? AND product_code=? AND customer_code=? AND deleted='0' LIMIT 1 FOR UPDATE";
+            $itemSql = "SELECT id FROM Product WHERE product_code=? LIMIT 1";
+        }
+        else {
+            return;
+        }
+
+        $orderStmt = $this->db->prepare($orderSql);
+        if (!$orderStmt) {
+            throw new Exception($this->db->error);
+        }
+        $orderStmt->bind_param('sss', $purchaseOrder, $prodRawCode, $supCustCode);
+        $orderStmt->execute();
+        $orderRow = $orderStmt->get_result()->fetch_assoc();
+        $orderStmt->close();
+        if (!$orderRow) {
+            return;
+        }
+
+        $balance = (float) $orderRow['order_quantity'] - $this->usedWeight($transactionStatus, $purchaseOrder, $prodRawCode, $prodRawName);
+
+        $rate = 1;
+        $itemRow = $this->findOne($itemSql, $prodRawCode);
+        if ($itemRow) {
+            $rate = $this->kgRate($transactionStatus, $itemRow['id']);
+        }
+
+        $this->saveOrderBalance($transactionStatus, $purchaseOrder, $prodRawCode, $supCustCode, $balance, $rate);
     }
 }
