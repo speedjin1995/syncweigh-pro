@@ -2441,15 +2441,17 @@
             if($('#cancelForm').valid()){
                 $('#spinnerLoading').show();
                 var id = $('#cancelModal').find('#id').val();
-                $.post('php/deleteWeight.php', $('#cancelForm').serialize(), function(data){
-                    var obj = JSON.parse(data);
-                    
+                $.post('php/modules/Weight/index.php', $('#cancelForm').serialize() + '&action=cancel', function(obj){
                     if(obj.status === 'success'){
                         table.ajax.reload();
                         $('#spinnerLoading').hide();
                         $('#cancelModal').modal('hide');
                         $("#successBtn").attr('data-toast-text', obj.message);
                         $("#successBtn").click();
+                    }
+                    else if(obj.status === 'error'){
+                        $('#spinnerLoading').hide();
+                        alert('System error: ' + obj.message);
                     }
                     else if(obj.status === 'failed'){
                         $('#spinnerLoading').hide();
