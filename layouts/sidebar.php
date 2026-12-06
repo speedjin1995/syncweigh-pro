@@ -82,6 +82,10 @@
                 </li>
                 <?php endif; ?>
 
+                <li class="nav-item">
+                    <a href="faq.html" class="nav-link"><b><i class="ri-question-answer-line"></i><span>FAQ</span></b></a>
+                </li>
+
                 
                 <!-- <li class="nav-item">
                     <a class="nav-link menu-link" href="#sidebarDashboards" data-bs-toggle="collapse" role="button"
