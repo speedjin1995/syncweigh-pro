@@ -249,7 +249,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         </div>
         <!-- end main content-->
         <!-- /.modal-dialog -->
-        <div class="modal fade" id="addModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalScrollableTitle" aria-hidden="true">
+        <div class="modal fade" id="addModal" tabindex="-1" role="dialog" data-bs-focus="false" aria-labelledby="exampleModalScrollableTitle" aria-hidden="true">
             <div class="modal-dialog modal-dialog-scrollable custom-xxl">
                 <div class="modal-content">
                     <div class="modal-header">
@@ -1263,14 +1263,37 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         $('#declarationDate').flatpickr({
             dateFormat: "d-m-Y",
             defaultDate: today,
-            maxDate: "today"
+            maxDate: "today",
+            allowInput: true,
+            parseDate: function(str) {
+                // accept "7-12-2026", "07/12/2026", "07.12.2026", "07122026"
+                var s = str.trim();
+                var m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/) || s.match(/^(\d{2})(\d{2})(\d{4})$/);
+                if (!m) return undefined;
+                var dd = +m[1], mm = +m[2], yy = +m[3];
+                var d = new Date(yy, mm - 1, dd);
+                if (d.getFullYear() !== yy || d.getMonth() !== mm - 1 || d.getDate() !== dd) return undefined;
+                return d;
+            }
         });
 
         $('#declarationTime').flatpickr({
             enableTime: true,
             noCalendar: true,
             time_24hr: true,
-            dateFormat: "H:i"
+            dateFormat: "H:i",
+            allowInput: true,
+            parseDate: function(str) {
+                // accept "9:30", "09:30", "0930", "930", "9.30"
+                var s = str.trim().replace(/[.\s]/g, ':');
+                var m = s.match(/^(\d{1,2}):?(\d{2})$/);
+                if (!m) return undefined;
+                var h = +m[1], i = +m[2];
+                if (h > 23 || i > 59) return undefined;
+                var d = new Date();
+                d.setHours(h, i, 0, 0);
+                return d;
+            }
         });
 
         // Combine date + time into hidden #datetime (d-m-Y H:i)
