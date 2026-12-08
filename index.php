@@ -251,6 +251,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                         <div class="mb-3">
                                                             <label for="batchNoSearch" class="form-label">Status</label>
                                                             <select id="batchNoSearch" class="form-select select2">
+                                                                <option value="-">All</option>
                                                                 <option value="N" selected>Pending</option>
                                                                 <option value="Y">Complete</option>
                                                             </select>
@@ -294,6 +295,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                             <label for="soSearch" class="form-label">Customer P/O No</label>
                                                             <select id="soSearch" class="form-select select2" >
                                                                 <option selected>-</option>
+                                                                <option value="Pending SO verification">Pending SO verification</option>
                                                                 <?php while($rowSo=mysqli_fetch_assoc($salesOrder2)){ ?>
                                                                     <option value="<?=$rowSo['order_no'] ?>"><?=$rowSo['order_no'] ?></option>
                                                                 <?php } ?>
@@ -337,7 +339,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                             
                             <div class="row">
                                 <div class="col-xl-4 col-md-6">
-                                    <div class="card card-animate" id="dispatchCard">
+                                    <div class="card card-animate card-height-100" id="dispatchCard">
                                         <div class="card-body">
                                             <div class="d-flex align-items-center">
                                                 <div class="flex-grow-1 overflow-hidden">
@@ -361,9 +363,13 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                     <span class="text-muted">Complete</span>
                                                     <span class="fw-semibold text-success" id="salesComplete">0</span>
                                                 </div>
-                                                <div class="d-flex justify-content-between status-item" data-status="C" data-transaction="Sales" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                <div class="d-flex justify-content-between mb-2 status-item" data-status="C" data-transaction="Sales" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
                                                     <span class="text-muted">Cancel</span>
                                                     <span class="fw-semibold text-danger" id="salesCancel">0</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between status-item" data-status="-" data-transaction="Sales" data-verify="Pending SO verification" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                    <span class="text-muted">Pending Verification</span>
+                                                    <span class="fw-semibold text-warning" id="salesVerify">0</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -371,7 +377,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                 </div>
 
                                 <div class="col-xl-4 col-md-6">
-                                    <div class="card card-animate" id="receivingCard">
+                                    <div class="card card-animate card-height-100" id="receivingCard">
                                         <div class="card-body">
                                             <div class="d-flex align-items-center">
                                                 <div class="flex-grow-1 overflow-hidden">
@@ -395,9 +401,13 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                     <span class="text-muted">Complete</span>
                                                     <span class="fw-semibold text-success" id="purchaseComplete">0</span>
                                                 </div>
-                                                <div class="d-flex justify-content-between status-item" data-status="C" data-transaction="Purchase" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                <div class="d-flex justify-content-between mb-2 status-item" data-status="C" data-transaction="Purchase" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
                                                     <span class="text-muted">Cancel</span>
                                                     <span class="fw-semibold text-danger" id="purchaseCancel">0</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between status-item" data-status="-" data-transaction="Purchase" data-verify="Pending PO verification" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                    <span class="text-muted">Pending Verification</span>
+                                                    <span class="fw-semibold text-warning" id="purchaseVerify">0</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -405,7 +415,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                 </div>
 
                                 <div class="col-xl-4 col-md-6">
-                                    <div class="card card-animate"  id="intTransCard">
+                                    <div class="card card-animate card-height-100"  id="intTransCard">
                                         <div class="card-body">
                                             <div class="d-flex align-items-center">
                                                 <div class="flex-grow-1 overflow-hidden">
@@ -922,6 +932,17 @@ if (hasPermission('Weighing', ['view_all_plants'])){
             // Update the search form fields
             $('#statusSearch').val(transaction).trigger('change');
             $('#batchNoSearch').val(status).trigger('change');
+
+            // Reset first so an earlier verification filter does not stick
+            var verify = $(this).data('verify');
+            $('#soSearch').val('-').trigger('change');
+            $('#poSearch').val('').trigger('change');
+
+            if (verify && transaction === 'Sales') {
+                $('#soSearch').val(verify).trigger('change');
+            } else if (verify && transaction === 'Purchase') {
+                $('#poSearch').val(verify).trigger('change');
+            }
             
             // Trigger the search
             $('#filterSearch').click();
@@ -1494,9 +1515,11 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                 $('#salesPending').text(settings.json.salesTotalPending);
                 $('#salesComplete').text(settings.json.salesTotalComplete);
                 $('#salesCancel').text(settings.json.salesTotalCancel);
+                $('#salesVerify').text(settings.json.salesTotalVerify);
                 $('#purchasePending').text(settings.json.purchaseTotalPending);
                 $('#purchaseComplete').text(settings.json.purchaseTotalComplete);
                 $('#purchaseCancel').text(settings.json.purchaseTotalCancel);
+                $('#purchaseVerify').text(settings.json.purchaseTotalVerify);
                 $('#localPending').text(settings.json.localTotalPending);
                 $('#localComplete').text(settings.json.localTotalComplete);
                 $('#localCancel').text(settings.json.localTotalCancel);
