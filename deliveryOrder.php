@@ -193,6 +193,7 @@ else{
                                                             <label for="soSearch" class="form-label">Customer P/O No</label>
                                                             <select id="soSearch" class="form-select select2">
                                                                 <option selected>-</option>
+                                                                <option value="Pending SO verification">Pending SO verification</option>
                                                                 <?php while($rowSo = mysqli_fetch_assoc($salesOrder)){ ?>
                                                                     <option value="<?=$rowSo['order_no'] ?>"><?=$rowSo['order_no'] ?></option>
                                                                 <?php } ?>
