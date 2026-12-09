@@ -128,6 +128,8 @@ $purchaseCancelCount = 0;
 $returnPendingCount = 0;
 $returnCompleteCount = 0;
 $returnCancelCount = 0;
+$salesVerifyCount = 0;
+$purchaseVerifyCount = 0;
 
 $countQuery = mysqli_query($db, $filteredQuery2);
 while($countRow = mysqli_fetch_assoc($countQuery)) {
@@ -139,6 +141,10 @@ while($countRow = mysqli_fetch_assoc($countQuery)) {
     } elseif ($countRow['is_cancel'] == 'Y') {
       $salesCancelCount++;
     }
+
+    if ($countRow['is_cancel'] == 'N' && $countRow['purchase_order'] == 'Pending SO verification') {
+      $salesVerifyCount++;
+    }
   } elseif ($countRow['transaction_status'] == 'Purchase') {
     if ($countRow['is_complete'] == 'N' && $countRow['is_cancel'] == 'N') {
       $purchasePendingCount++;
@@ -146,6 +152,10 @@ while($countRow = mysqli_fetch_assoc($countQuery)) {
       $purchaseCompleteCount++;
     } elseif ($countRow['is_cancel'] == 'Y') {
       $purchaseCancelCount++;
+    }
+
+    if ($countRow['is_cancel'] == 'N' && $countRow['purchase_order'] == 'Pending PO verification') {
+      $purchaseVerifyCount++;
     }
   } elseif ($countRow['transaction_status'] == 'Return') {
     if ($countRow['is_complete'] == 'N' && $countRow['is_cancel'] == 'N') {
@@ -247,7 +257,9 @@ $response = array(
   "purchaseTotalCancel" => $purchaseCancelCount,
   "returnTotalPending" => $returnPendingCount,
   "returnTotalComplete" => $returnCompleteCount,
-  "returnTotalCancel" => $returnCancelCount
+  "returnTotalCancel" => $returnCancelCount,
+  "salesTotalVerify" => $salesVerifyCount,
+  "purchaseTotalVerify" => $purchaseVerifyCount
 );
 
 echo json_encode($response);
