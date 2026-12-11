@@ -343,6 +343,7 @@ if(isset($_GET['id'])){
                                 $rowNum = $rowNum+10;
                                 $subtotalRowStart = $rowNum;
                                 $productLoopCount = 0;
+                                $productionTon = 0;
                                 foreach ($products as $product){
                                     $productCode = $product['product_code'];
                                     $productName = $product['product_name'];
@@ -350,6 +351,7 @@ if(isset($_GET['id'])){
                                     $productNettWeight = 0;
 
                                     $productNettWeight = $salesMap[$productCode] ?? 0;
+                                    $productionTon += round($productNettWeight, 2);
 
                                     $lfoDesc   = $productLoopCount == 0 ? "Previous Reading"
                                                : ($productLoopCount == 1 ? "Incoming"
@@ -457,6 +459,14 @@ if(isset($_GET['id'])){
                                     $colLetter++;
                                 }
 
+                                // Highlight LFO Usage (Litre/ton) when > 8
+                                $lfoUsageStyle = '';
+                                $lfoUsageWarning = '';
+                                if ($productionTon > 0 && round(($lfoPrevReading + $lfoIncoming - $totalLfoLitre) / $productionTon, 2) > 8) {
+                                    $lfoUsageStyle = 'color:#FF0000;font-weight:bold;';
+                                    $lfoUsageWarning = 'Exceeds 8 Litre / ton';
+                                }
+
                                 $html .= '
                                 <tr>
                                     <td><b>Subtotal</b></td>
@@ -516,9 +526,9 @@ if(isset($_GET['id'])){
                                     <td></td>
                                     <td></td>
                                     <td class="left"><b>LFO Usage</b></td>
-                                    <td style="mso-number-format:\'0\.00\'">=IFERROR(ROUND('.$lfoColLetter.($subtotalRowStart+3).'/B'.$rowNum.',2),0)</td>                                    
+                                    <td style="mso-number-format:\'0\.00\';'.$lfoUsageStyle.'">=IFERROR(ROUND('.$lfoColLetter.($subtotalRowStart+3).'/B'.$rowNum.',2),0)</td>                                    
                                     <td>Litre / ton</td>
-                                    <td></td>
+                                    <td class="left" style="color:#FF0000;font-weight:bold;">'.$lfoUsageWarning.'</td>
                                     <td></td>
                                     <td></td>
                                 </tr>
@@ -627,6 +637,10 @@ if(isset($_GET['id'])){
                                     <td colspan="3"></td>
                                     <td style="border-bottom: 1px dotted #000;"></td>
                                     <td colspan="2"></td>
+                                </tr>
+                                <tr></tr>
+                                <tr>
+                                    <td class="left" colspan="4"><b>Stock Take No :</b> '.htmlspecialchars($row['stock_take_no'] ?? '-').'</td>
                                 </tr>
                             </table>
                         </body>

@@ -21,6 +21,7 @@
     let editIsComplete = false;
     let closedOrderSubmissionBlocked = false;
     let closedOrderLabel = 'Sales Order';
+    let closedOrderMessage = 'The Sales Order close, please contact Admin';
     const canBypassClosedOrder = <?= hasPermission('Weighing', ['bypass_closed_order']) ? 'true' : 'false' ?>;
     let editLoading = false;
     let salesOption = $('#salesOrder option').clone();
@@ -1661,7 +1662,7 @@
 
                         if (obj.status == 'success'){
                             if (type == 'Sales') {
-                                setClosedOrderSubmissionState(obj.message.order_closed, 'Sales Order');
+                                setClosedOrderSubmissionState(obj.message.order_closed, 'Sales Order', obj.message.days_closed);
                             }
                             var customerSupplierName = obj.message.customer_supplier_name;
                             var destinationName = obj.message.destination_name;
@@ -1787,7 +1788,7 @@
 
                         if (obj.status == 'success'){
                             if (type == 'Purchase') {
-                                setClosedOrderSubmissionState(obj.message.order_closed, 'Purchase Order');
+                                setClosedOrderSubmissionState(obj.message.order_closed, 'Purchase Order', obj.message.days_closed);
                             }
                             var customerSupplierName = obj.message.customer_supplier_name;
                             var destinationName = obj.message.destination_name;
@@ -2440,15 +2441,17 @@
             if($('#cancelForm').valid()){
                 $('#spinnerLoading').show();
                 var id = $('#cancelModal').find('#id').val();
-                $.post('php/deleteWeight.php', $('#cancelForm').serialize(), function(data){
-                    var obj = JSON.parse(data);
-                    
+                $.post('php/modules/Weight/index.php', $('#cancelForm').serialize() + '&action=cancel', function(obj){
                     if(obj.status === 'success'){
                         table.ajax.reload();
                         $('#spinnerLoading').hide();
                         $('#cancelModal').modal('hide');
                         $("#successBtn").attr('data-toast-text', obj.message);
                         $("#successBtn").click();
+                    }
+                    else if(obj.status === 'error'){
+                        $('#spinnerLoading').hide();
+                        alert('System error: ' + obj.message);
                     }
                     else if(obj.status === 'failed'){
                         $('#spinnerLoading').hide();
@@ -2616,14 +2619,18 @@
     }
 
     // Checking for Close SO/PO
-    function setClosedOrderSubmissionState(isBlocked, orderLabel) {
+    function setClosedOrderSubmissionState(isBlocked, orderLabel, daysClosed) {
         var isClosed = isBlocked === true || isBlocked == '1';
         closedOrderSubmissionBlocked = isClosed && !canBypassClosedOrder;
         closedOrderLabel = orderLabel || 'Sales Order';
+        closedOrderMessage = 'The ' + closedOrderLabel + ' close, please contact Admin';
+        if (daysClosed !== undefined && daysClosed !== null && daysClosed !== '') {
+            closedOrderMessage += ' (closed ' + daysClosed + ' day(s) ago)';
+        }
         if (isClosed && canBypassClosedOrder) {
             $('#closedSalesOrderWarning strong').text('The ' + closedOrderLabel + ' is closed. You have permission to continue.');
         } else {
-            $('#closedSalesOrderWarning strong').text('The ' + closedOrderLabel + ' close, please contact Admin');
+            $('#closedSalesOrderWarning strong').text(closedOrderMessage);
         }
         $('#closedSalesOrderWarning').toggle(isClosed);
         $('#submitWeightPrint, #submitWeightCancel, #submitWeight').prop('disabled', closedOrderSubmissionBlocked);
@@ -2631,7 +2638,7 @@
 
     function isClosedOrderSubmissionBlocked() {
         if (closedOrderSubmissionBlocked) {
-            showAppAlert('The ' + closedOrderLabel + ' close, please contact Admin');
+            showAppAlert(closedOrderMessage);
             return true;
         }
 
@@ -3184,10 +3191,10 @@
             if(obj.status === 'success'){
                 editLoading = true;
                 if (obj.message.sales_order_closed) {
-                    setClosedOrderSubmissionState(true, 'Sales Order');
-                } 
+                    setClosedOrderSubmissionState(true, 'Sales Order', obj.message.sales_order_days_closed);
+                }
                 else if (obj.message.purchase_order_closed) {
-                    setClosedOrderSubmissionState(true, 'Purchase Order');
+                    setClosedOrderSubmissionState(true, 'Purchase Order', obj.message.purchase_order_days_closed);
                 } 
                 else {
                     setClosedOrderSubmissionState(false);

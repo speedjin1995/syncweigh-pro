@@ -71,10 +71,10 @@ $supplier = $db->query("SELECT * FROM Supplier WHERE status = '0' ORDER BY name 
 $supplier2 = $db->query("SELECT * FROM Supplier WHERE status = '0' ORDER BY name ASC");
 $unit = $db->query("SELECT * FROM Unit WHERE status = '0' ORDER BY unit ASC");
 $unit2 = $db->query("SELECT * FROM Unit WHERE status = '0' ORDER BY unit ASC");
-$purchaseOrder = $db->query("SELECT DISTINCT po_no FROM Purchase_Order WHERE status = 'Open' AND deleted = '0' ORDER BY po_no ASC");
-$purchaseOrder2 = $db->query("SELECT DISTINCT po_no FROM Purchase_Order WHERE status = 'Open' AND deleted = '0' ORDER BY po_no ASC");
-$salesOrder = $db->query("SELECT DISTINCT order_no FROM Sales_Order WHERE status = 'Open' AND deleted = '0' ORDER BY order_no ASC");
-$salesOrder2 = $db->query("SELECT DISTINCT order_no FROM Sales_Order WHERE status = 'Open' AND deleted = '0' ORDER BY order_no ASC");
+$purchaseOrder = $db->query("SELECT DISTINCT po_no FROM Purchase_Order WHERE (status = 'Open' OR (status IN ('Close','Closed') AND closed_date >= DATE_SUB(NOW(), INTERVAL IFNULL((SELECT closed_order_days FROM Company WHERE id=1), 30) DAY))) AND deleted = '0' ORDER BY po_no ASC");
+$purchaseOrder2 = $db->query("SELECT DISTINCT po_no FROM Purchase_Order WHERE deleted = '0' ORDER BY po_no ASC");
+$salesOrder = $db->query("SELECT DISTINCT order_no FROM Sales_Order WHERE (status = 'Open' OR (status IN ('Close','Closed') AND closed_date >= DATE_SUB(NOW(), INTERVAL IFNULL((SELECT closed_order_days FROM Company WHERE id=1), 30) DAY))) AND deleted = '0' ORDER BY order_no ASC");
+$salesOrder2 = $db->query("SELECT DISTINCT order_no FROM Sales_Order WHERE deleted = '0' ORDER BY order_no ASC");
 $agent = $db->query("SELECT * FROM Agents WHERE status = '0' ORDER BY name ASC");
 $rawMaterial = $db->query("SELECT * FROM Raw_Mat WHERE status = '0' ORDER BY name ASC");
 $rawMaterial2 = $db->query("SELECT * FROM Raw_Mat WHERE status = '0' ORDER BY name ASC");
@@ -84,10 +84,12 @@ $reasons = $db->query("SELECT * FROM Reasons WHERE status = '0' ORDER BY reason 
 if (hasPermission('Weighing', ['view_all_plants'])){
     $plant = $db->query("SELECT * FROM Plant WHERE status = '0'");
     $plant2 = $db->query("SELECT * FROM Plant WHERE status = '0'");
+    $plantImport = $db->query("SELECT * FROM Plant WHERE status = '0'");
 }else{
     $username = implode("', '", $_SESSION["plant"]);
     $plant = $db->query("SELECT * FROM Plant WHERE status = '0' and plant_code IN ('$username')");
     $plant2 = $db->query("SELECT * FROM Plant WHERE status = '0' and plant_code IN ('$username')");
+    $plantImport = $db->query("SELECT * FROM Plant WHERE status = '0' and plant_code IN ('$username')");
 }
 ?>
 
@@ -249,6 +251,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                         <div class="mb-3">
                                                             <label for="batchNoSearch" class="form-label">Status</label>
                                                             <select id="batchNoSearch" class="form-select select2">
+                                                                <option value="-">All</option>
                                                                 <option value="N" selected>Pending</option>
                                                                 <option value="Y">Complete</option>
                                                             </select>
@@ -292,6 +295,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                             <label for="soSearch" class="form-label">Customer P/O No</label>
                                                             <select id="soSearch" class="form-select select2" >
                                                                 <option selected>-</option>
+                                                                <option value="Pending SO verification">Pending SO verification</option>
                                                                 <?php while($rowSo=mysqli_fetch_assoc($salesOrder2)){ ?>
                                                                     <option value="<?=$rowSo['order_no'] ?>"><?=$rowSo['order_no'] ?></option>
                                                                 <?php } ?>
@@ -335,7 +339,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                             
                             <div class="row">
                                 <div class="col-xl-4 col-md-6">
-                                    <div class="card card-animate" id="dispatchCard">
+                                    <div class="card card-animate card-height-100" id="dispatchCard">
                                         <div class="card-body">
                                             <div class="d-flex align-items-center">
                                                 <div class="flex-grow-1 overflow-hidden">
@@ -359,9 +363,13 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                     <span class="text-muted">Complete</span>
                                                     <span class="fw-semibold text-success" id="salesComplete">0</span>
                                                 </div>
-                                                <div class="d-flex justify-content-between status-item" data-status="C" data-transaction="Sales" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                <div class="d-flex justify-content-between mb-2 status-item" data-status="C" data-transaction="Sales" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
                                                     <span class="text-muted">Cancel</span>
                                                     <span class="fw-semibold text-danger" id="salesCancel">0</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between status-item" data-status="-" data-transaction="Sales" data-verify="Pending SO verification" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                    <span class="text-muted">Pending Verification</span>
+                                                    <span class="fw-semibold text-warning" id="salesVerify">0</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -369,7 +377,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                 </div>
 
                                 <div class="col-xl-4 col-md-6">
-                                    <div class="card card-animate" id="receivingCard">
+                                    <div class="card card-animate card-height-100" id="receivingCard">
                                         <div class="card-body">
                                             <div class="d-flex align-items-center">
                                                 <div class="flex-grow-1 overflow-hidden">
@@ -393,9 +401,13 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                     <span class="text-muted">Complete</span>
                                                     <span class="fw-semibold text-success" id="purchaseComplete">0</span>
                                                 </div>
-                                                <div class="d-flex justify-content-between status-item" data-status="C" data-transaction="Purchase" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                <div class="d-flex justify-content-between mb-2 status-item" data-status="C" data-transaction="Purchase" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
                                                     <span class="text-muted">Cancel</span>
                                                     <span class="fw-semibold text-danger" id="purchaseCancel">0</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between status-item" data-status="-" data-transaction="Purchase" data-verify="Pending PO verification" style="cursor: pointer; padding: 4px; border-radius: 4px;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+                                                    <span class="text-muted">Pending Verification</span>
+                                                    <span class="fw-semibold text-warning" id="purchaseVerify">0</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -403,7 +415,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                 </div>
 
                                 <div class="col-xl-4 col-md-6">
-                                    <div class="card card-animate"  id="intTransCard">
+                                    <div class="card card-animate card-height-100"  id="intTransCard">
                                         <div class="card-body">
                                             <div class="d-flex align-items-center">
                                                 <div class="flex-grow-1 overflow-hidden">
@@ -490,13 +502,39 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                             <div class="modal-content">
                                                 <form role="form" id="uploadForm">
                                                     <div class="modal-header bg-gray-dark color-palette">
-                                                        <h4 class="modal-title">Upload Excel File</h4>
+                                                        <h4 class="modal-title">Import Weighing (from another plant)</h4>
                                                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                     </div>
                                                     <div class="modal-body">
-                                                        <input type="file" id="fileInput">
-                                                        <button type="button" id="previewButton">Preview Data</button>
-                                                        <div id="previewTable" style="overflow: auto;"></div>
+                                                        <div class="row g-2 align-items-end mb-3">
+                                                            <div class="col-md-3">
+                                                                <label for="importPlant" class="form-label">Import into Plant</label>
+                                                                <select id="importPlant" class="form-select select2">
+                                                                    <?php while($rowPlantI=mysqli_fetch_assoc($plantImport)){ ?>
+                                                                        <option value="<?=htmlspecialchars($rowPlantI['plant_code']) ?>"><?=htmlspecialchars($rowPlantI['name']) ?></option>
+                                                                    <?php } ?>
+                                                                </select>
+                                                            </div>
+                                                            <div class="col-md-2">
+                                                                <label for="importBatchDrum" class="form-label">By-Batch/By-Drum</label>
+                                                                <select id="importBatchDrum" class="form-select select2">
+                                                                    <option value="Batch">Batch</option>
+                                                                    <option value="Drum">Drum</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="col-md-3">
+                                                                <label for="fileInput" class="form-label">Excel file (exported from the other plant)</label>
+                                                                <input type="file" id="fileInput" class="form-control" accept=".xlsx,.xls">
+                                                            </div>
+                                                            <div class="col-md-2">
+                                                                <button type="button" id="previewButton" class="btn btn-info w-100">Preview Data</button>
+                                                            </div>
+                                                            <div class="col-md-2">
+                                                                <button type="button" id="downloadImportTemplate" class="btn btn-success w-100">Download Template</button>
+                                                            </div>
+                                                        </div>
+                                                        <p class="text-muted mb-2">Grey cells are measured values and cannot be changed. Tick "Swap In/Out" when the other plant weighed the truck the other way round.</p>
+                                                        <div id="previewTable" style="overflow: auto; max-height: 60vh;"></div>
                                                     </div>
                                                     <div class="modal-footer justify-content-between bg-gray-dark color-palette">
                                                         <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
@@ -537,28 +575,35 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                         </div>
                                     </div>
                                     
-                                    <!--div class="modal fade" id="uploadModal" role="dialog" aria-labelledby="importModalScrollableTitle" aria-hidden="true">
-                                        <div class="modal-dialog modal-dialog-scrollable custom-xxl">
+                                    <div class="modal fade" id="errorModal">
+                                        <div class="modal-dialog modal-lg">
                                             <div class="modal-content">
-                                                <form role="form" id="uploadForm" class="needs-validation" novalidate autocomplete="off">
-                                                    <div class="modal-header">
-                                                        <h5 class="modal-title" id="importModalScrollableTitle">Upload Excel File</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                <div class="modal-header bg-gray-dark color-palette">
+                                                    <h4 class="modal-title">Import Result</h4>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p id="importSummary" class="fw-semibold"></p>
+                                                    <div style="overflow: auto; max-height: 60vh;">
+                                                        <table class="table table-bordered table-sm">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>Row</th>
+                                                                    <th>Source Ticket</th>
+                                                                    <th>Field</th>
+                                                                    <th>Reason</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody id="importErrorBody"></tbody>
+                                                        </table>
                                                     </div>
-                                                    <div class="modal-body">
-                                                        <input type="file" id="fileInput">
-                                                        <button type="button" id="previewButton">Preview Data</button>
-                                                        <div id="previewTable" style="overflow: auto;"></div>
-                                                    </div> 
-
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
-                                                        <button type="button" class="btn btn-danger" id="saveButton">Submit</button>
-                                                    </div>
-                                                </form>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div-->
+                                    </div>
                                 </div>
                             </div> <!-- end row-->
 
@@ -576,16 +621,18 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                             </div>
                                                             <div class="flex-shrink-0 d-flex align-items-center gap-2">
                                                                 <span id="weightColumnsBtn"></span>
-                                                                <!--a href="/template/Weight_Template.xlsx" download>
-                                                                    <button type="button" class="btn btn-info waves-effect waves-light">
-                                                                        <i class="mdi mdi-file-import-outline align-middle me-1"></i>
-                                                                        Download Template 
-                                                                    </button>
-                                                                </a>
-                                                                <button type="button" id="uploadExccl" class="btn btn-success waves-effect waves-light" data-bs-toggle="modal">
+                                                                <?php if(hasPermission('Weighing', ['export_weighing'])): ?>
+                                                                <button type="button" id="exportSelected" class="btn btn-info waves-effect waves-light">
+                                                                    <i class="mdi mdi-file-export-outline align-middle me-1"></i>
+                                                                    Export Weighing
+                                                                </button>
+                                                                <?php endif; ?>
+                                                                <?php if(hasPermission('Weighing', ['import_weighing'])): ?>
+                                                                <button type="button" id="uploadExcel" class="btn btn-success waves-effect waves-light">
                                                                     <i class="mdi mdi-file-excel align-middle me-1"></i>
-                                                                    Import Orders
-                                                                </button-->
+                                                                    Import Weighing
+                                                                </button>
+                                                                <?php endif; ?>
 
                                                                 <?php if(hasPermission('Weighing', 'create')): ?>
                                                                 <button type="button" id="addWeight" class="btn btn-danger waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
@@ -600,6 +647,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                         <table id="weightTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
+                                                                    <th><input type="checkbox" id="selectAllWeights" title="Tick all complete records on this page"></th>
                                                                     <th>Transaction <br>Id</th>
                                                                     <th>Weight <br> Status</th>
                                                                     <th>Customer/ <br> Supplier</th>
@@ -757,7 +805,31 @@ if (hasPermission('Weighing', ['view_all_plants'])){
 
     <script type="text/javascript">
     var table = null;
-    var permissions = <?= json_encode($_SESSION['permissions']) ?>;
+    var selectedWeightIds = new Set();
+    var TRANSFER_URL = 'php/modules/Weight/index.php';
+    // Code/name lists for the preview dropdowns, loaded when the import modal opens
+    var IMPORT_LISTS = {};
+    // Columns of the cross-plant transfer file (must match WeightService::COLUMNS)
+    var IMPORT_COLUMNS = ['SourcePlant', 'SourceTicketNo', 'TransactionStatus', 'TransactionDate', 'VehicleNo', 'CustomerCode', 'SupplierCode', 'ProductCode', 'RawMatCode',
+        'TransporterCode', 'SOPONo', 'DeliveryNo', 'ExDel', 'SupplierWeight', 'GrossWeight', 'GrossDate', 'TareWeight', 'TareDate', 'Remarks'];
+    // Preview card layout: field order and Bootstrap width per group (SourcePlant/SourceTicketNo sit in the card header)
+    var IMPORT_LAYOUT = [
+        { cls: 'col-md-2', fields: ['TransactionStatus', 'TransactionDate', 'VehicleNo', 'SOPONo', 'DeliveryNo', 'ExDel'] },
+        { cls: 'col-md-2', fields: ['CustomerCode', 'SupplierCode', 'ProductCode', 'RawMatCode', 'TransporterCode', 'Remarks'] },
+        { cls: 'col-md-2', fields: ['SupplierWeight', 'GrossWeight', 'GrossDate', 'TareWeight', 'TareDate'] }
+    ];
+    // Preview cells the user may change; every other column is read-only
+    var IMPORT_EDITABLE = ['SOPONo', 'DeliveryNo', 'Remarks'];
+    var IMPORT_DATE_COLUMNS = ['TransactionDate', 'GrossDate', 'TareDate'];
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) {
+            return '';
+        }
+        return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    var permissions =<?= json_encode($_SESSION['permissions']) ?>;
     var isSADMIN = <?= json_encode($_SESSION['roles'] == 'SADMIN') ?>;
 
     // Get current date/time in Malaysia timezone
@@ -780,6 +852,10 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         $('#collapseSearch .select2').select2({
             allowClear: true,
             placeholder: "Please Select",
+        });
+
+        $('#uploadModal .select2').select2({
+            dropdownParent: $('#uploadModal')
         });
 
         // Apply custom styling to Select2 elements in search bar
@@ -856,6 +932,17 @@ if (hasPermission('Weighing', ['view_all_plants'])){
             // Update the search form fields
             $('#statusSearch').val(transaction).trigger('change');
             $('#batchNoSearch').val(status).trigger('change');
+
+            // Reset first so an earlier verification filter does not stick
+            var verify = $(this).data('verify');
+            $('#soSearch').val('-').trigger('change');
+            $('#poSearch').val('').trigger('change');
+
+            if (verify && transaction === 'Sales') {
+                $('#soSearch').val(verify).trigger('change');
+            } else if (verify && transaction === 'Purchase') {
+                $('#poSearch').val(verify).trigger('change');
+            }
             
             // Trigger the search
             $('#filterSearch').click();
@@ -867,7 +954,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
             var row = table.row(tr);
 
             // Exclude specific td elements by checking the event target
-            if ($(e.target).closest('td').hasClass('transaction-column') || $(e.target).closest('td').hasClass('action-button')) {
+            if ($(e.target).closest('td').hasClass('transaction-column') || $(e.target).closest('td').hasClass('action-button') || $(e.target).closest('td').hasClass('select-column')) {
                 return;
             }
 
@@ -922,50 +1009,147 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         });
 
         $('#submitWeights').on('click', function(){
-            $('#spinnerLoading').show();
-            var formData = $('#uploadForm').serializeArray();
-            var data = [];
-            var rowIndex = -1;
-            formData.forEach(function(field) {
-            var match = field.name.match(/([a-zA-Z0-9]+)\[(\d+)\]/);
-            if (match) {
-                var fieldName = match[1];
-                var index = parseInt(match[2], 10);
-                if (index !== rowIndex) {
-                rowIndex = index;
-                data.push({});
-                }
-                data[index][fieldName] = field.value;
-            }
+            var rows = [];
+            $('#previewTable .import-row').each(function(){
+                var rowData = { row: $(this).data('row') };
+                $(this).find('[data-field]').each(function(){
+                    if ($(this).is(':checkbox')) {
+                        if ($(this).is(':checked')) {
+                            rowData[$(this).data('field')] = 'Y';
+                        }
+                        else {
+                            rowData[$(this).data('field')] = 'N';
+                        }
+                    }
+                    else {
+                        rowData[$(this).data('field')] = $(this).val();
+                    }
+                });
+                rows.push(rowData);
             });
 
-            // Send the JSON array to the server
+            if (rows.length == 0) {
+                $("#failBtn").attr('data-toast-text', 'Please preview a file first');
+                $("#failBtn").click();
+                return;
+            }
+
+            // Result modal opens on top of uploadModal; lift it and its backdrop above the first modal
+            $('#errorModal').off('shown.bs.modal').on('shown.bs.modal', function(){
+                $(this).css('z-index', 1065);
+                $('.modal-backdrop').last().css('z-index', 1060);
+            });
+
+            $('#spinnerLoading').show();
             $.ajax({
-                url: 'php/uploadWeights.php',
+                url: TRANSFER_URL + '?action=import',
                 type: 'POST',
                 contentType: 'application/json',
-                data: JSON.stringify(data),
-                success: function(response) {
-                    var obj = JSON.parse(response);
-                    if (obj.status === 'success') {
-                        $('#spinnerLoading').hide();
+                data: JSON.stringify({ plantCode: $('#importPlant').val(), batchDrum: $('#importBatchDrum').val(), rows: rows }),
+                dataType: 'json',
+                success: function(obj) {
+                    $('#spinnerLoading').hide();
+                    if (obj.status === 'error') {
+                        alert('System error: ' + obj.message);
+                        return;
+                    }
+
+                    if (obj.status !== 'success') {
+                        $('#importSummary').text(obj.message);
+                        $('#importErrorBody').html('');
+                        $('#errorModal').modal('show');
+                        return;
+                    }
+
+                    $('#weightTable').DataTable().ajax.reload(null, false);
+
+                    if (obj.errors.length == 0) {
                         $('#uploadModal').modal('hide');
                         $("#successBtn").attr('data-toast-text', obj.message);
                         $("#successBtn").click();
-                        $('#customerTable').DataTable().ajax.reload(null, false);
-                    } 
-                    else if (obj.status === 'failed') {
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
-                    } 
+                        return;
+                    }
+
+                    // Saved rows leave the preview; bad rows stay so the user can fix and save again
+                    obj.saved.forEach(function(saved){
+                        $('#previewTable .import-row[data-row="' + saved.row + '"]').remove();
+                    });
+
+                    var errorHtml = '';
+                    obj.errors.forEach(function(err){
+                        errorHtml += '<tr><td>' + escapeHtml(err.row) + '</td><td>' + escapeHtml(err.ticket) + '</td><td>' + escapeHtml(err.field) + '</td><td>' + escapeHtml(err.reason) + '</td></tr>';
+                    });
+                    $('#importSummary').text(obj.message);
+                    $('#importErrorBody').html(errorHtml);
+                    $('#errorModal').modal('show');
+                },
+                error: function(xhr) {
+                    $('#spinnerLoading').hide();
+                    if (xhr.responseText) {
+                        alert('System error: ' + xhr.responseText);
+                    }
                     else {
-                        $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', 'Failed to save');
-                        $("#failBtn").click();
+                        alert('System error: Failed to save');
                     }
                 }
             });
+        });
+
+        // Ticked records are kept across table pages until the table is reloaded with new filters
+        $('#weightTable').on('change', '.weight-select', function(){
+            var id = String($(this).val());
+            if ($(this).is(':checked')) {
+                selectedWeightIds.add(id);
+            }
+            else {
+                selectedWeightIds.delete(id);
+            }
+        });
+
+        $('#selectAllWeights').on('change', function(){
+            var checked = $(this).is(':checked');
+            $('#weightTable .weight-select').prop('checked', checked).trigger('change');
+        });
+
+        $('#exportSelected').on('click', function(){
+            if (selectedWeightIds.size == 0) {
+                $("#failBtn").attr('data-toast-text', 'Please tick the complete records to export');
+                $("#failBtn").click();
+                return;
+            }
+
+            $('#spinnerLoading').show();
+            $.post(TRANSFER_URL, { action: 'export', ids: Array.from(selectedWeightIds) }, function(obj){
+                $('#spinnerLoading').hide();
+                if (obj.status !== 'success') {
+                    $("#failBtn").attr('data-toast-text', obj.message);
+                    $("#failBtn").click();
+                    return;
+                }
+
+                if (obj.message.length == 0) {
+                    $("#failBtn").attr('data-toast-text', 'No complete records to export');
+                    $("#failBtn").click();
+                    return;
+                }
+
+                var sheet = XLSX.utils.json_to_sheet(obj.message, { header: IMPORT_COLUMNS });
+                var book = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(book, sheet, 'Weighing');
+                var now = new Date();
+                var stamp = now.getFullYear() + ('0' + (now.getMonth() + 1)).slice(-2) + ('0' + now.getDate()).slice(-2);
+                XLSX.writeFile(book, 'Weighing_Transfer_' + stamp + '.xlsx');
+
+                if (obj.skipped > 0) {
+                    $("#failBtn").attr('data-toast-text', obj.skipped + ' ticked record(s) skipped (not complete or cancelled)');
+                    $("#failBtn").click();
+                }
+            });
+        });
+
+        // Blank transfer file with dropdowns from master data (built server side)
+        $('#downloadImportTemplate').on('click', function(){
+            window.location.href = TRANSFER_URL + '?action=template';
         });
 
         $('#submitPrePrint').on('click', function(){
@@ -1104,27 +1288,53 @@ if (hasPermission('Weighing', ['view_all_plants'])){
             });
         }, 250);
 
-        $('#uploadExccl').on('click', function(){
-            $('#uploadModal').modal('show');
-
-            $('#uploadForm').validate({
-                errorElement: 'span',
-                errorPlacement: function (error, element) {
-                    error.addClass('invalid-feedback');
-                    element.closest('.form-group').append(error);
-                },
-                highlight: function (element, errorClass, validClass) {
-                    $(element).addClass('is-invalid');
-                },
-                unhighlight: function (element, errorClass, validClass) {
-                    $(element).removeClass('is-invalid');
+        $('#uploadExcel').on('click', function(){
+            $('#fileInput').val('');
+            $('#previewTable').html('');
+            $.post(TRANSFER_URL, { action: 'lists' }, function(obj){
+                if (obj.status === 'success') {
+                    IMPORT_LISTS = obj.message;
                 }
             });
+            $('#uploadModal').modal('show');
+        });
+
+        // Swap In/Out flips gross and tare weight in the card (dates stay, they are when each weighing happened).
+        // The saved values are what the card shows; ticking again swaps them back.
+        $('#previewTable').on('change', '[data-field="TransactionStatus"]', function(){
+            importStatusFields($(this).closest('.import-row'));
+        });
+
+        $('#previewTable').on('change', '.import-swap', function(){
+            var card = $(this).closest('.import-row');
+            var gross = card.find('[data-field="GrossWeight"]');
+            var tare = card.find('[data-field="TareWeight"]');
+            var temp = gross.val();
+            gross.val(tare.val());
+            tare.val(temp);
+        });
+
+        // Hide/show a card's fields; hidden cards are still saved
+        $('#previewTable').on('click', '.import-toggle', function(){
+            var body = $(this).closest('.import-row').find('.card-body');
+            body.toggle();
+            // Up arrow = open (click to hide), down arrow = hidden (click to show)
+            if (body.is(':visible')) {
+                $(this).find('i').removeClass('bx-chevron-down').addClass('bx-chevron-up');
+            }
+            else {
+                $(this).find('i').removeClass('bx-chevron-up').addClass('bx-chevron-down');
+            }
         });
 
         $('#uploadModal').find('#previewButton').on('click', function(){
             var fileInput = document.getElementById('fileInput');
             var file = fileInput.files[0];
+            if (!file) {
+                $("#failBtn").attr('data-toast-text', 'Please choose a file');
+                $("#failBtn").click();
+                return;
+            }
             var reader = new FileReader();
             
             reader.onload = function(e) {
@@ -1166,6 +1376,9 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         var poSearchI = $('#poSearch').val() ? $('#poSearch').val() : '';
         var batchDrumSearchI = $('#batchDrumSearch').val() ? $('#batchDrumSearch').val() : '';
 
+        selectedWeightIds.clear();
+        $('#selectAllWeights').prop('checked', false);
+
         // Destroy the old Datatable
         if ($.fn.DataTable.isDataTable('#weightTable')) {
             $("#weightTable").DataTable().clear().destroy();
@@ -1179,6 +1392,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
             'searching': true,
             'serverMethod': 'post',
             'colReorder': { fixedColumnsRight: 1 },
+            'order': [[1, 'asc']],
             'ajax': {
                 'url':'php/filterWeight.php',
                 'data': {
@@ -1198,7 +1412,24 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                 } 
             },
             'columns': [
-                { 
+                {
+                    data: 'id',
+                    class: 'select-column',
+                    orderable: false,
+                    responsivePriority: 1,
+                    render: function (data, type, row) {
+                        // Only complete tickets can be exported to another plant
+                        if (row.is_complete != 'Y') {
+                            return '';
+                        }
+                        var checked = '';
+                        if (selectedWeightIds.has(String(data))) {
+                            checked = 'checked';
+                        }
+                        return '<input type="checkbox" class="weight-select" value="' + data + '" ' + checked + '>';
+                    }
+                },
+                {
                     data: 'transaction_id',
                     class: 'transaction-column'
                 },
@@ -1284,9 +1515,11 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                 $('#salesPending').text(settings.json.salesTotalPending);
                 $('#salesComplete').text(settings.json.salesTotalComplete);
                 $('#salesCancel').text(settings.json.salesTotalCancel);
+                $('#salesVerify').text(settings.json.salesTotalVerify);
                 $('#purchasePending').text(settings.json.purchaseTotalPending);
                 $('#purchaseComplete').text(settings.json.purchaseTotalComplete);
                 $('#purchaseCancel').text(settings.json.purchaseTotalCancel);
+                $('#purchaseVerify').text(settings.json.purchaseTotalVerify);
                 $('#localPending').text(settings.json.localTotalPending);
                 $('#localComplete').text(settings.json.localTotalComplete);
                 $('#localCancel').text(settings.json.localTotalCancel);
@@ -1378,54 +1611,147 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         var sheet = workbook.Sheets[sheetName];
 
         // Convert the sheet to an array of objects
-        var jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        var jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
 
-        // Get the headers
-        var headers = jsonData[0];
-
-        // Ensure we handle cases where there may be less than 15 columns
-        while (headers.length < 18) {
-            headers.push(''); // Adding empty headers to reach 15 columns
+        if (jsonData.length < 2) {
+            $('#previewTable').html('<p class="text-danger">The file has no data rows.</p>');
+            return;
         }
 
-        // Create HTML table headers
-        var htmlTable = '<table style="width:100%;"><thead><tr>';
-        headers.forEach(function(header) {
-            htmlTable += '<th>' + header + '</th>';
+        // Map columns by header name, so column order in the file does not matter
+        var headers = jsonData[0].map(function(header) {
+            return String(header).trim();
         });
-        htmlTable += '</tr></thead><tbody>';
+        var missing = IMPORT_COLUMNS.filter(function(col) {
+            return headers.indexOf(col) < 0;
+        });
+        if (missing.length > 0) {
+            $('#previewTable').html('<p class="text-danger">This is not a weighing transfer file. Missing columns: ' + escapeHtml(missing.join(', ')) + '</p>');
+            return;
+        }
 
-        // Iterate over the data and create table rows
+        var html = '';
+
         for (var i = 1; i < jsonData.length; i++) {
-            htmlTable += '<tr>';
             var rowData = jsonData[i];
-
-            // Ensure we handle cases where there may be less than 15 cells in a row
-            while (rowData.length < 18) {
-                rowData.push(''); // Adding empty cells to reach 15 columns
+            var isBlank = rowData.every(function(cell) {
+                return cell === null || cell === undefined || String(cell).trim() === '';
+            });
+            if (isBlank) {
+                continue;
             }
 
-            for (var j = 0; j < 18; j++) {
-                var cellData = rowData[j];
-                var formattedData = cellData;
-
-                // Check if cellData is a valid Excel date serial number and format it to DD/MM/YYYY
-                if (typeof cellData === 'number' && cellData > 0) {
-                    var excelDate = XLSX.SSF.parse_date_code(cellData);
-                    if (excelDate) {
-                        formattedData = formatDate2(new Date(excelDate.y, excelDate.m - 1, excelDate.d));
+            // Cell values by column name; date serials become text
+            var values = {};
+            IMPORT_COLUMNS.forEach(function(col) {
+                var cellData = rowData[headers.indexOf(col)];
+                if (cellData === null || cellData === undefined) {
+                    cellData = '';
+                }
+                if (IMPORT_DATE_COLUMNS.indexOf(col) >= 0 && typeof cellData === 'number') {
+                    var d = XLSX.SSF.parse_date_code(cellData);
+                    if (d) {
+                        cellData = d.y + '-' + ('0' + d.m).slice(-2) + '-' + ('0' + d.d).slice(-2) + ' ' + ('0' + d.H).slice(-2) + ':' + ('0' + d.M).slice(-2) + ':' + ('0' + Math.floor(d.S)).slice(-2);
                     }
                 }
+                values[col] = cellData;
+            });
 
-                htmlTable += '<td><input type="text" id="'+headers[j].replace(/[^a-zA-Z0-9]/g, '')+(i-1)+'" name="'+headers[j].replace(/[^a-zA-Z0-9]/g, '')+'['+(i-1)+']" value="' + (formattedData == null ? '' : formattedData) + '" /></td>';
-            }
-            htmlTable += '</tr>';
+            // Excel row number (header is row 1), shown in errors so the user can find the row
+            var excelRow = i + 1;
+            html += '<div class="import-row card mb-2" data-row="' + excelRow + '">';
+            html += '<div class="card-header py-2 d-flex justify-content-between align-items-center" style="background-color:#dfe7f2;">';
+            html += '<span><strong>Row ' + excelRow + '</strong> &middot; ' + escapeHtml(values.SourceTicketNo) + ' <span class="text-muted">(' + escapeHtml(values.SourcePlant) + ')</span></span>';
+            html += '<input type="hidden" data-field="SourceTicketNo" value="' + escapeHtml(values.SourceTicketNo) + '">';
+            html += '<input type="hidden" data-field="SourcePlant" value="' + escapeHtml(values.SourcePlant) + '">';
+            html += '<span class="d-flex align-items-center gap-3">';
+            html += '<label class="form-check-label mb-0"><input type="checkbox" class="form-check-input me-1 import-swap">Swap In/Out</label>';
+            html += '<button type="button" class="btn btn-sm btn-link text-dark p-0 import-toggle" title="Hide/Show"><i class="bx bx-chevron-up fs-4"></i></button>';
+            html += '</span>';
+            html += '</div><div class="card-body py-2"><div class="row g-2">';
+
+            IMPORT_LAYOUT.forEach(function(group) {
+                group.fields.forEach(function(col) {
+                    html += '<div class="' + group.cls + '" data-col="' + col + '"><label class="form-label small mb-0">' + escapeHtml(col) + '</label>' + importField(col, values[col]) + '</div>';
+                });
+            });
+
+            html += '</div></div></div>';
         }
 
-        htmlTable += '</tbody></table>';
+        $('#previewTable').html(html);
+        $('#previewTable .import-select2').select2({
+            dropdownParent: $('#uploadModal'),
+            dropdownAutoWidth: true,
+            width: '100%'
+        });
+        $('#previewTable .import-row').each(function(){
+            importStatusFields($(this));
+        });
+    }
 
-        var previewTable = document.getElementById('previewTable');
-        previewTable.innerHTML = htmlTable;
+    // Sales shows Customer/Product, Purchase shows Supplier/RawMat
+    function importStatusFields(card) {
+        var isSales = card.find('[data-field="TransactionStatus"]').val() === 'Sales';
+        card.find('[data-col="CustomerCode"], [data-col="ProductCode"]').toggle(isSales);
+        card.find('[data-col="SupplierCode"], [data-col="RawMatCode"], [data-col="SupplierWeight"]').toggle(!isSales);
+    }
+
+    // Input for one preview field: Select2 for coded columns, editable text, or grey read-only text
+    function importField(col, cellData) {
+        var value = escapeHtml(cellData);
+        if (col == 'TransactionStatus') {
+            var statusValue = 'Sales';
+            if (cellData == 'Purchase') {
+                statusValue = 'Purchase';
+            }
+            return importSelect(col, [{ code: 'Sales', name: '' }, { code: 'Purchase', name: '' }], statusValue, false);
+        }
+        if (col == 'ExDel') {
+            var exDelValue = '';
+            var exDelUpper = String(cellData).toUpperCase();
+            if (exDelUpper == 'EX-QUARRY' || exDelUpper == 'EX') {
+                exDelValue = 'Ex-Quarry';
+            }
+            else if (exDelUpper == 'DELIVERED' || exDelUpper == 'DEL') {
+                exDelValue = 'Delivered';
+            }
+            return importSelect(col, [{ code: 'Ex-Quarry', name: '' }, { code: 'Delivered', name: '' }], exDelValue, true);
+        }
+        if (IMPORT_LISTS[col]) {
+            // File may hold "CODE - Name" or a plain code; the dropdown value is the code
+            var fileCode = String(cellData).split(' - ')[0].trim();
+            return importSelect(col, IMPORT_LISTS[col], fileCode, true);
+        }
+        if (IMPORT_EDITABLE.indexOf(col) >= 0) {
+            return '<input type="text" class="form-control form-control-sm" data-field="' + col + '" value="' + value + '">';
+        }
+        return '<input type="text" class="form-control form-control-sm bg-light" data-field="' + col + '" value="' + value + '" readonly>';
+    }
+
+    // Select2 field: option value is the code, text is "CODE - Name". An unknown code stays visible as "(not found)".
+    function importSelect(col, items, selectedCode, allowBlank) {
+        var html = '<select class="form-select form-select-sm import-select2" data-field="' + col + '">';
+        var found = false;
+        if (allowBlank) {
+            html += '<option value=""></option>';
+        }
+        items.forEach(function(item) {
+            var text = item.code;
+            if (item.name) {
+                text = item.code + ' - ' + item.name;
+            }
+            var selected = '';
+            if (item.code === selectedCode) {
+                selected = 'selected';
+                found = true;
+            }
+            html += '<option value="' + escapeHtml(item.code) + '" ' + selected + '>' + escapeHtml(text) + '</option>';
+        });
+        if (!found && selectedCode !== '') {
+            html += '<option value="' + escapeHtml(selectedCode) + '" selected>' + escapeHtml(selectedCode) + ' (not found)</option>';
+        }
+        return html + '</select>';
     }
 
     function approve(id){

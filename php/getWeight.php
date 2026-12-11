@@ -65,8 +65,27 @@ if(isset($_POST['userID'])){
     } elseif ($format == 'STOCKTAKE') {
         $plantCode = filter_input(INPUT_POST, 'userID', FILTER_SANITIZE_STRING);
         $declarationDate = filter_input(INPUT_POST, 'declarationDate', FILTER_SANITIZE_STRING);
-        $formattedDate = DateTime::createFromFormat('d-m-Y H:i', $declarationDate)->format('Y-m-d');
+        $declarationDt = DateTime::createFromFormat('d-m-Y H:i', $declarationDate);
         $batchDrum = filter_input(INPUT_POST, 'batchDrum', FILTER_SANITIZE_STRING);
+
+        if (!$declarationDt) {
+            echo json_encode(array("status" => "failed", "message" => "Invalid date/time"));
+            exit;
+        }
+
+        // Incoming window: previous stock take (same plant + batch/drum) -> picked datetime
+        $endDate = $declarationDt->format('Y-m-d H:i:00');
+        $startDate = $declarationDt->format('Y-m-d 00:00:00'); // fallback when no previous stock take
+        if ($prev_stmt = $db->prepare("SELECT declaration_datetime FROM Bitumen WHERE plant_code = ? AND batch_drum = ? AND status = '0' AND declaration_datetime < ? ORDER BY declaration_datetime DESC LIMIT 1")) {
+            $prev_stmt->bind_param('sss', $plantCode, $batchDrum, $endDate);
+            if ($prev_stmt->execute()) {
+                $prev_result = $prev_stmt->get_result();
+                if ($prev_row = $prev_result->fetch_assoc()) {
+                    $startDate = $prev_row['declaration_datetime'];
+                }
+            }
+            $prev_stmt->close();
+        }
 
         // Handle the case for stock take to get total diesel and total lfo
         $rawMatCode = [
@@ -78,9 +97,9 @@ if(isset($_POST['userID'])){
             '3003/002' // LFO AJIL
         ];
         $placeholders = implode(',', array_fill(0, count($rawMatCode), '?'));
-        if ($update_stmt = $db->prepare("SELECT raw_mat_code, SUM(supplier_weight) AS supplier_weight FROM Weight WHERE is_complete = 'Y' AND is_cancel <> 'Y' AND status = 0 AND transaction_status = 'Purchase' AND raw_mat_code IN ($placeholders) AND plant_code = ? AND DATE(tare_weight1_date) = ? AND batch_drum = ? GROUP BY raw_mat_code")) {
-            $bindTypes = str_repeat('s', count($rawMatCode)) . 'sss';
-            $bindParams = array_merge($rawMatCode, [$plantCode, $formattedDate, $batchDrum]);
+        if ($update_stmt = $db->prepare("SELECT raw_mat_code, supplier_code, SUM(CASE WHEN supplier_weight_uom > 0 THEN 0 ELSE supplier_weight END) AS supplier_weight, SUM(CASE WHEN supplier_weight_uom > 0 THEN supplier_weight_uom ELSE 0 END) AS supplier_weight_uom FROM Weight WHERE is_complete = 'Y' AND is_cancel <> 'Y' AND status = 0 AND transaction_status = 'Purchase' AND raw_mat_code IN ($placeholders) AND plant_code = ? AND tare_weight1_date > ? AND tare_weight1_date <= ? AND batch_drum = ? GROUP BY raw_mat_code, supplier_code")) {
+            $bindTypes = str_repeat('s', count($rawMatCode)) . 'ssss';
+            $bindParams = array_merge($rawMatCode, [$plantCode, $startDate, $endDate, $batchDrum]);
             $update_stmt->bind_param($bindTypes, ...$bindParams);
             
             // Execute the prepared query.
@@ -93,7 +112,7 @@ if(isset($_POST['userID'])){
             }
             else{
                 $result = $update_stmt->get_result();
-                $message = array();
+                $message = array('dieselIncoming' => 0, 'lfoIncoming' => 0, 'bitumenIncoming' => 0, 'lfoIncomingBySupplier' => array());
 
                 while ($row = $result->fetch_assoc()) {
                     if ($row['raw_mat_code'] == 'DIE001' || $row['raw_mat_code'] == '3003/001') {
@@ -105,13 +124,13 @@ if(isset($_POST['userID'])){
                             
                             if ($conversion_row = $conversion_result->fetch_assoc()) {
                                 $rate = (float) $conversion_row['rate'] ?? 0; // conversion rate from kg to litre
-                                $litre = ($row['supplier_weight'] ?? 0) * $rate;
-                                $message['dieselIncoming'] = $litre;
+                                $litre = (float) ($row['supplier_weight_uom'] ?? 0) + ($row['supplier_weight'] ?? 0) * $rate; // typed value as-is; convert only rows without one
+                                $message['dieselIncoming'] += $litre;
                             } else {
-                                $message['dieselIncoming'] = 0; // Default to 0 if no conversion found
+                                $message['dieselIncoming'] += 0; // Default to 0 if no conversion found
                             }
                         } else {
-                            $message['dieselIncoming'] = 0; // Default to 0 if query fails
+                            $message['dieselIncoming'] += 0; // Default to 0 if query fails
                         }
 
                         $conversion_stmt->close();
@@ -124,13 +143,18 @@ if(isset($_POST['userID'])){
                             
                             if ($conversion_row = $conversion_result->fetch_assoc()) {
                                 $rate = (float) $conversion_row['rate'] ?? 0; // conversion rate from kg to litre
-                                $litre = ($row['supplier_weight'] ?? 0) * $rate;
-                                $message['lfoIncoming'] = $litre;
+                                $litre = (float) ($row['supplier_weight_uom'] ?? 0) + ($row['supplier_weight'] ?? 0) * $rate; // typed value as-is; convert only rows without one
+                                $message['lfoIncoming'] += $litre;
+                                $supplierCode = $row['supplier_code'] ?? '';
+                                if (!isset($message['lfoIncomingBySupplier'][$supplierCode])) {
+                                    $message['lfoIncomingBySupplier'][$supplierCode] = 0;
+                                }
+                                $message['lfoIncomingBySupplier'][$supplierCode] += $litre;
                             } else {
-                                $message['lfoIncoming'] = 0; // Default to 0 if no conversion found
+                                $message['lfoIncoming'] += 0; // Default to 0 if no conversion found
                             }
                         } else {
-                            $message['lfoIncoming'] = 0; // Default to 0 if query fails
+                            $message['lfoIncoming'] += 0; // Default to 0 if query fails
                         }
 
                         $conversion_stmt->close();
@@ -143,13 +167,13 @@ if(isset($_POST['userID'])){
                             
                             if ($conversion_row = $conversion_result->fetch_assoc()) {
                                 $rate = (float) $conversion_row['rate'] ?? 0; // conversion rate from kg to litre
-                                $litre = ($row['supplier_weight'] ?? 0) * $rate;
-                                $message['bitumenIncoming'] = $litre;
+                                $litre = (float) ($row['supplier_weight_uom'] ?? 0) + ($row['supplier_weight'] ?? 0) * $rate; // typed value as-is; convert only rows without one
+                                $message['bitumenIncoming'] += $litre;
                             } else {
-                                $message['bitumenIncoming'] = 0; // Default to 0 if no conversion found
+                                $message['bitumenIncoming'] += 0; // Default to 0 if no conversion found
                             }
                         } else {
-                            $message['bitumenIncoming'] = 0; // Default to 0 if query fails
+                            $message['bitumenIncoming'] += 0; // Default to 0 if query fails
                         }
 
                         $conversion_stmt->close();
@@ -435,8 +459,9 @@ if(isset($_POST['userID'])){
 
                         $message['sales_order_status'] = '';
                         $message['sales_order_closed'] = false;
+                        $message['sales_order_days_closed'] = null;
                         if ($row['transaction_status'] == 'Sales') {
-                            if ($so_stmt = $db->prepare("SELECT status FROM Sales_Order WHERE order_no=? AND customer_code=? AND product_code=? AND deleted='0' LIMIT 1")) {
+                            if ($so_stmt = $db->prepare("SELECT status, DATEDIFF(NOW(), closed_date) AS days_closed FROM Sales_Order WHERE order_no=? AND customer_code=? AND product_code=? AND deleted='0' LIMIT 1")) {
                                 $so_stmt->bind_param('sss', $row['purchase_order'], $row['customer_code'], $row['product_code']);
                                 $so_stmt->execute();
                                 $so_result = $so_stmt->get_result();
@@ -444,6 +469,7 @@ if(isset($_POST['userID'])){
                                 if ($so_row = $so_result->fetch_assoc()) {
                                     $message['sales_order_status'] = $so_row['status'];
                                     $message['sales_order_closed'] = ($so_row['status'] == 'Close' || $so_row['status'] == 'Closed');
+                                    $message['sales_order_days_closed'] = $so_row['days_closed'];
                                 }
 
                                 $so_stmt->close();
@@ -452,8 +478,9 @@ if(isset($_POST['userID'])){
 
                         $message['purchase_order_status'] = '';
                         $message['purchase_order_closed'] = false;
+                        $message['purchase_order_days_closed'] = null;
                         if ($row['transaction_status'] == 'Purchase') {
-                            if ($po_stmt = $db->prepare("SELECT status FROM Purchase_Order WHERE po_no=? AND supplier_code=? AND raw_mat_code=? AND deleted='0' LIMIT 1")) {
+                            if ($po_stmt = $db->prepare("SELECT status, DATEDIFF(NOW(), closed_date) AS days_closed FROM Purchase_Order WHERE po_no=? AND supplier_code=? AND raw_mat_code=? AND deleted='0' LIMIT 1")) {
                                 $po_stmt->bind_param('sss', $row['purchase_order'], $row['supplier_code'], $row['raw_mat_code']);
                                 $po_stmt->execute();
                                 $po_result = $po_stmt->get_result();
@@ -461,6 +488,7 @@ if(isset($_POST['userID'])){
                                 if ($po_row = $po_result->fetch_assoc()) {
                                     $message['purchase_order_status'] = $po_row['status'];
                                     $message['purchase_order_closed'] = ($po_row['status'] == 'Close' || $po_row['status'] == 'Closed');
+                                    $message['purchase_order_days_closed'] = $po_row['days_closed'];
                                 }
 
                                 $po_stmt->close();

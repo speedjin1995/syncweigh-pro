@@ -3,6 +3,8 @@
 
 <?php
 require_once "php/db_connect.php";
+require_once "php/requires/translation.php";
+$translations = loadTranslations($db, $_SESSION['language'] ?? 'en');
 
 if (!hasModulePermission('Stock Management', 'Stock Take', ['view', 'create', 'edit'])){
     header('Location: no-permission.php');
@@ -41,7 +43,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
 <head>
 
-    <title>Stock Take | PWS - Weighing System</title>
+    <title><?=t('stock_take_code')?> | PWS - Weighing System</title>
     <?php include 'layouts/title-meta.php'; ?>
 
     <!-- jsvectormap css -->
@@ -94,6 +96,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 <div class="row">
                     <div class="col">
                         <div class="h-100">
+                            <button type="button" hidden id="successBtn" data-toast data-toast-text="Welcome Back ! This is a Toast Notification" data-toast-gravity="top" data-toast-position="center" data-toast-duration="3000" data-toast-close="close" class="btn btn-light w-xs">Top Center</button>
+                            <button type="button" hidden id="failBtn" data-toast data-toast-text="Welcome Back ! This is a Toast Notification" data-toast-gravity="top" data-toast-position="center" data-toast-duration="3000" data-toast-close="close" class="btn btn-light w-xs">Top Center</button>
+
                             <div class="row mb-3 pb-1">
                                 <div class="col-12">
                                     <div class="d-flex align-items-lg-center flex-lg-row flex-column">
@@ -118,7 +123,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                 <div class="card">
                                     <div class="card-header fs-5" href="#collapseSearch" data-bs-toggle="collapse" role="button" aria-expanded="true" aria-controls="collapseSearch">
                                         <i class="mdi mdi-chevron-down pull-right"></i>
-                                        Search Records
+                                        <?=t('search_records_code')?>
                                     </div>
                                     <div id="collapseSearch" class="collapse" aria-labelledby="collapseSearch">                                    
                                         <div class="card-body">
@@ -126,19 +131,19 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <div class="row">
                                                     <div class="col-3">
                                                         <div class="mb-3">
-                                                            <label for="fromDateSearch" class="form-label">From Date</label>
+                                                            <label for="fromDateSearch" class="form-label"><?=t('from_date_code')?></label>
                                                             <input type="date" class="form-control" data-provider="flatpickr" id="fromDateSearch">
                                                         </div>
                                                     </div><!--end col-->
                                                     <div class="col-3">
                                                         <div class="mb-3">
-                                                            <label for="toDateSearch" class="form-label">To Date</label>
+                                                            <label for="toDateSearch" class="form-label"><?=t('to_date_code')?></label>
                                                             <input type="date" class="form-control" data-provider="flatpickr" id="toDateSearch">
                                                         </div>
                                                     </div><!--end col-->
                                                     <div class="col-3">
                                                         <div class="mb-3">
-                                                            <label for="ForminputState" class="form-label">Plant</label>
+                                                            <label for="ForminputState" class="form-label"><?=t('plant_code')?></label>
                                                             <select id="plantSearch" class="form-select" >
                                                                 <?php while($rowPlantF=mysqli_fetch_assoc($plant)){ ?>
                                                                     <option value="<?=$rowPlantF['id'] ?>"><?=$rowPlantF['name'] ?></option>
@@ -148,17 +153,17 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                     </div><!--end col-->
                                                     <div class="col-3">
                                                         <div class="mb-3">
-                                                            <label for="ForminputState" class="form-label">Batch/Drum</label>
+                                                            <label for="ForminputState" class="form-label"><?=t('batch_drum_code')?></label>
                                                             <select id="batchDrumSearch" class="form-select" >
                                                                 <option value="">-</option>
-                                                                <option value="Batch">Batch</option>
-                                                                <option value="Drum">Drum</option>
+                                                                <option value="Batch"><?=t('batch_code')?></option>
+                                                                <option value="Drum"><?=t('drum_code')?></option>
                                                             </select>
                                                         </div>
                                                     </div><!--end col-->
                                                     <div class="col-lg-12">
                                                         <div class="text-end">
-                                                            <button type="submit" class="btn btn-danger" id="filterSearch"><i class="bx bx-search-alt"></i> Search</button>
+                                                            <button type="submit" class="btn btn-danger" id="filterSearch"><i class="bx bx-search-alt"></i> <?=t('search_code')?></button>
                                                         </div>
                                                     </div><!--end col-->
                                                 </div><!--end row-->
@@ -178,19 +183,25 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                     <div class="card-header">
                                                         <div class="d-flex justify-content-between">
                                                             <div>
-                                                                <h5 class="card-title mb-0">Stock Take</h5>
+                                                                <h5 class="card-title mb-0"><?=t('stock_take_code')?></h5>
                                                             </div>
                                                             <div class="flex-shrink-0">
                                                                 <?php if (hasModulePermission('Stock Management', 'Stock Take', ['upload_bom_list'])){ ?>
                                                                 <button type="button" id="uploadBom" class="btn btn-success waves-effect waves-light">
                                                                     <i class="ri-add-circle-line align-middle me-1"></i>
-                                                                    Upload Bom List
+                                                                    <?=t('upload_bom_list_code')?>
+                                                                </button>
+                                                                <?php } ?>
+                                                                <?php if (hasModulePermission('Stock Management', 'Stock Take', ['edit'])){ ?>
+                                                                <button type="button" id="bulkRefreshBtn" class="btn btn-warning waves-effect waves-light">
+                                                                    <i class="ri-refresh-line align-middle me-1"></i>
+                                                                    <?=t('refresh_code')?>
                                                                 </button>
                                                                 <?php } ?>
                                                                 <?php if (hasModulePermission('Stock Management', 'Stock Take', ['create'])){ ?>
                                                                 <button type="button" id="addWeight" class="btn btn-danger waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
                                                                     <i class="ri-add-circle-line align-middle me-1"></i>
-                                                                    Add Stock Take
+                                                                    <?=t('add_stock_take_code')?>
                                                                 </button>
                                                                 <?php } ?>
                                                             </div> 
@@ -200,10 +211,12 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                         <table id="weightTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
-                                                                    <th>No</th>
-                                                                    <th>Plant</th>
-                                                                    <th>Batch/ <br> Drum</th>
-                                                                    <th>Declaration <br> Date</th>
+                                                                    <th><?=t('no_code')?></th>
+                                                                    <th><?=t('stock_take_no_code')?></th>
+                                                                    <th><?=t('plant_code')?></th>
+                                                                    <th><?=t('batch_drum_code')?></th>
+                                                                    <th><?=t('declaration_date_code')?></th>
+                                                                    <th><?=t('remarks_code')?></th>
                                                                     <!-- <th>Total (60/70) <br> Weight</th> -->
                                                                     <!-- <th>Total (60/70) <br> Temperature</th> -->
                                                                     <!-- <th>Total (60/70) <br> Level</th> -->
@@ -211,7 +224,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                                     <!-- <th>Total <br> Diesel</th> -->
                                                                     <!-- <th>Total <br> Hotoil</th> -->
                                                                     <!-- <th>Total <br> PG76</th> -->
-                                                                    <th>Action</th>
+                                                                    <th><?=t('action_code')?></th>
                                                                 </tr>
                                                             </thead>
                                                         </table>
@@ -236,14 +249,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         </div>
         <!-- end main content-->
         <!-- /.modal-dialog -->
-        <div class="modal fade" id="addModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalScrollableTitle" aria-hidden="true">
+        <div class="modal fade" id="addModal" tabindex="-1" role="dialog" data-bs-focus="false" aria-labelledby="exampleModalScrollableTitle" aria-hidden="true">
             <div class="modal-dialog modal-dialog-scrollable custom-xxl">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="exampleModalScrollableTitle">Add Stock Take</h5>
+                        <h5 class="modal-title" id="exampleModalScrollableTitle"><?=t('add_stock_take_code')?></h5>
                         <div class="d-flex gap-2 align-items-center">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshBtn" title="Refresh Previous Stock Take & Incoming">
-                                <i class="ri-refresh-line"></i> Refresh
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshBtn" title="<?=t('refresh_previous_tooltip_code')?>">
+                                <i class="ri-refresh-line"></i> <?=t('refresh_code')?>
                             </button>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
@@ -256,10 +269,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                     <div class="card bg-light">
                                         <div class="card-body">
                                             <div class="row">
-                                                <div class="col-xxl-12 col-lg-12 mb-3">
+                                                <div class="col-lg-4 col-md-6 mb-3">
+                                                    <label for="stockTakeNo" class="col-form-label"><?=t('stock_take_no_code')?></label>
+                                                    <input type="text" class="form-control" id="stockTakeNo" placeholder="<?=t('assigned_on_save_code')?>" readonly>
+                                                </div>
+                                                <div class="col-lg-4 col-md-6 mb-3">
                                                     <div class="row">
-                                                        <label for="plant" class="col-sm-4 col-form-label">Plant</label>
-                                                        <div class="col-sm-8">
+                                                        <label for="plant" class="col-12 col-form-label"><?=t('plant_code')?> <span class="text-danger">*</span></label>
+                                                        <div class="col-12">
                                                             <select class="form-select select2" id="plant" name="plant" required>
                                                                 <?php while($rowPlant=mysqli_fetch_assoc($plant2)){ ?>
                                                                     <option value="<?=$rowPlant['id'] ?>" data-code="<?=$rowPlant['plant_code'] ?>"><?=$rowPlant['name'] ?></option>
@@ -268,25 +285,38 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div class="col-xxl-12 col-lg-12 mb-3">
+                                                <div class="col-lg-4 col-md-6 mb-3">
                                                     <div class="row">
-                                                        <label for="datetime" class="col-sm-4 col-form-label">Date/Time</label>
-                                                        <div class="col-sm-8">
-                                                            <input type="date" class="form-control" data-provider="flatpickr" id="datetime" name="datetime" required>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div class="col-xxl-12 col-lg-12 mb-3">
-                                                    <div class="row">
-                                                        <label for="batchDrum" class="col-sm-4 col-form-label">By-Batch/By-Drum</label>
-                                                        <div class="col-sm-8">
-                                                            <select id="batchDrum" name="batchDrum" class="form-select select2">
-                                                                <option selected>-</option>
-                                                                <option value="Batch">Batch</option>
-                                                                <option value="Drum">Drum</option>
+                                                        <label for="batchDrum" class="col-12 col-form-label"><?=t('by_batch_drum_code')?> <span class="text-danger">*</span></label>
+                                                        <div class="col-12">
+                                                            <select id="batchDrum" name="batchDrum" class="form-select select2" required>
+                                                                <option value="" selected><?=t('please_select_code')?></option>
+                                                                <option value="Batch"><?=t('batch_code')?></option>
+                                                                <option value="Drum"><?=t('drum_code')?></option>
                                                             </select>
                                                         </div>
                                                     </div>
+                                                </div>
+                                                <div class="col-lg-4 col-md-6 mb-3">
+                                                    <div class="row">
+                                                        <label for="declarationDate" class="col-12 col-form-label"><?=t('date_code')?> <span class="text-danger">*</span></label>
+                                                        <div class="col-12">
+                                                            <input type="text" class="form-control" id="declarationDate" name="declarationDate" required>
+                                                            <input type="hidden" id="datetime" name="datetime">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-lg-4 col-md-6 mb-3">
+                                                    <div class="row">
+                                                        <label for="declarationTime" class="col-12 col-form-label"><?=t('time_code')?> <span class="text-danger">*</span></label>
+                                                        <div class="col-12">
+                                                            <input type="text" class="form-control" id="declarationTime" name="declarationTime" required>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 mb-3">
+                                                    <label for="remarks" class="col-form-label"><?=t('remarks_code')?></label>
+                                                    <textarea class="form-control" id="remarks" name="remarks" rows="2"></textarea>
                                                 </div>
                                                 <input type="hidden" class="form-control" id="bitumenId" name="bitumenId"> 
                                                 <input type="hidden" class="form-control" id="plantCode" name="plantCode">
@@ -301,8 +331,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         <div class="card-header">
                                             <div class="row">
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
-                                                    <h5 class="card-title mb-0">Bitumen</h5>
-                                                    <button type="button" class="btn btn-danger add-bitumen" id="addBitumen">Add Bitumen</button>
+                                                    <h5 class="card-title mb-0"><?=t('bitumen_code')?></h5>
+                                                    <button type="button" class="btn btn-danger add-bitumen" id="addBitumen"><?=t('add_bitumen_code')?></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -311,21 +341,21 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th width="10%">No</th>
-                                                            <th>Name</th>
-                                                            <th>Status</th>
-                                                            <th>Temperature (&deg;C)</th>
-                                                            <th>Level (mm)</th>
-                                                            <th>Actual Level (mm)</th>
+                                                            <th width="10%"><?=t('no_code')?></th>
+                                                            <th><?=t('name_code')?></th>
+                                                            <th><?=t('status_code')?></th>
+                                                            <th><?=t('temperature_code')?> (&deg;C)</th>
+                                                            <th><?=t('level_code')?> (mm)</th>
+                                                            <th><?=t('actual_level_code')?> (mm)</th>
                                                             <th>MT</th>
-                                                            <th>Action</th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody id="bitumenTable"></tbody>
                                                     <tfoot>
-                                                        <th colspan="2">Incoming (MT) <i class="ri-information-line text-info" id="bitumenIncomingTooltip" data-bs-toggle="tooltip" data-bs-placement="top" title=""></i></th>
+                                                        <th colspan="2"><?=t('incoming_code')?> (MT) <i class="ri-information-line text-info" id="bitumenIncomingTooltip" data-bs-toggle="tooltip" data-bs-placement="top" title=""></i></th>
                                                         <th colspan="3"><input type="number" class="form-control" id="bitumenIncoming" name="bitumenIncoming" style="background-color:white;text-align: center;" value="0"></th>
-                                                        <th>Total</th>
+                                                        <th><?=t('total_code')?></th>
                                                         <th><input type="number" class="form-control" id="totalSixtySeventy" name="totalSixtySeventy" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                         <!-- <th><input type="number" class="form-control" id="totalTemp" name="totalTemp" style="background-color:white;text-align: center; visibility:hidden;" value="0" readonly></th>
                                                         <th><input type="number" class="form-control" id="totalLevel" name="totalLevel" style="background-color:white;text-align: center;" value="0" readonly></th> -->
@@ -345,9 +375,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
                                                     <h5 class="card-title mb-0">LFO</h5>
                                                     <div class="d-flex align-items-center gap-3">
-                                                        <label for="previousLfoReading" class="form-label mb-0">Previous Reading (&#76;):</label>
+                                                        <label for="previousLfoReading" class="form-label mb-0"><?=t('previous_reading_code')?> (&#76;):</label>
                                                         <input type="number" class="form-control" id="previousLfoReading" name="previousLfoReading" value="0" style="width: 120px;">
-                                                        <button type="button" class="btn btn-danger add-lfo ms-4" id="addLFO">Add LFO</button>
+                                                        <button type="button" class="btn btn-danger add-lfo ms-4" id="addLFO"><?=t('add_lfo_code')?></button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -357,26 +387,26 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th width="20%">Supplier</th>
-                                                            <th>Name</th>
-                                                            <th>Status</th>
-                                                            <th>Incoming (&#76;)</th>
-                                                            <th>Level (m)</th>
-                                                            <th>Actual Level (m)</th>
-                                                            <th>Volume (&#76;)</th>
-                                                            <th>Weight (MT)</th>
-                                                            <th>Action</th>
+                                                            <th width="20%"><?=t('supplier_code')?></th>
+                                                            <th><?=t('name_code')?></th>
+                                                            <th><?=t('status_code')?></th>
+                                                            <th><?=t('incoming_code')?> (&#76;)</th>
+                                                            <th><?=t('level_code')?> (m)</th>
+                                                            <th><?=t('actual_level_code')?> (m)</th>
+                                                            <th><?=t('volume_code')?> (&#76;)</th>
+                                                            <th><?=t('weight_code')?> (MT)</th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody id="lfoTable"></tbody>
                                                     <tfoot>
                                                         <tr>
-                                                            <th colspan="3">Incoming (&#76;) <i class="ri-information-line text-info" id="lfoIncomingTooltip" data-bs-toggle="tooltip" data-bs-placement="top" title=""></i></th>
+                                                            <th colspan="3"><?=t('incoming_code')?> (&#76;) <i class="ri-information-line text-info" id="lfoIncomingTooltip" data-bs-toggle="tooltip" data-bs-placement="top" title=""></i></th>
                                                             <th><input type="number" class="form-control" id="lfoIncoming" name="lfoIncoming" style="background-color:white;text-align: center;" value="0"></th>
                                                             <th></th>
                                                             <!-- <th>Last Meter Reading</th>
                                                             <th><input type="number" class="form-control" id="lfoLastMeterReading" name="lfoLastMeterReading" style="background-color:white;text-align: center;" value="0"></th> -->
-                                                            <th>Total (&#76;)</th>
+                                                            <th><?=t('total_code')?> (&#76;)</th>
                                                             <th><input type="number" class="form-control" id="totalLfoLitre" name="totalLfoLitre" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                             <th>
                                                                 <input type="hidden" id="totalLfo" name="totalLfo" value="0">
@@ -386,7 +416,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                         </tr>
                                                         <tr>
                                                             <th colspan="5"></th>
-                                                            <th>Total Usage (&#76;)</th>
+                                                            <th><?=t('total_usage_code')?> (&#76;)</th>
                                                             <th><input type="number" class="form-control" id="totalLfoUsage" name="totalLfoUsage" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                             <th></th>
                                                             <th></th>
@@ -408,11 +438,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         <div class="card-header">
                                             <div class="row">
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
-                                                    <h5 class="card-title mb-0">Diesel</h5>
+                                                    <h5 class="card-title mb-0"><?=t('diesel_code')?></h5>
                                                     <div class="d-flex align-items-center gap-3">
-                                                        <label for="previousDieselReading" class="form-label mb-0">Previous Reading (&#76;):</label>
+                                                        <label for="previousDieselReading" class="form-label mb-0"><?=t('previous_reading_code')?> (&#76;):</label>
                                                         <input type="number" class="form-control" id="previousDieselReading" name="previousDieselReading" value="0" style="width: 120px;">
-                                                        <button type="button" class="btn btn-danger add-diesel ms-4" id="addDiesel">Add Diesel</button>
+                                                        <button type="button" class="btn btn-danger add-diesel ms-4" id="addDiesel"><?=t('add_diesel_code')?></button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -422,15 +452,15 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th width="10%">No</th>
-                                                            <th>Name</th>
-                                                            <th>Status</th>
-                                                            <th>Incoming (&#76;)</th>
-                                                            <th>Level (m)</th>
-                                                            <th>Actual Level (m)</th>
-                                                            <th>Volume (&#76;)</th>
+                                                            <th width="10%"><?=t('no_code')?></th>
+                                                            <th><?=t('name_code')?></th>
+                                                            <th><?=t('status_code')?></th>
+                                                            <th><?=t('incoming_code')?> (&#76;)</th>
+                                                            <th><?=t('level_code')?> (m)</th>
+                                                            <th><?=t('actual_level_code')?> (m)</th>
+                                                            <th><?=t('volume_code')?> (&#76;)</th>
                                                             <!-- <th>MT</th> -->
-                                                            <th>Action</th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <!-- Transport -->
@@ -481,18 +511,18 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                     <tbody id="dieselTable"></tbody>
                                                     <tfoot>
                                                         <tr>
-                                                            <th colspan="3">Incoming (&#76;) <i class="ri-information-line text-info" id="dieselIncomingTooltip" data-bs-toggle="tooltip" data-bs-placement="top" title=""></i></th>
+                                                            <th colspan="3"><?=t('incoming_code')?> (&#76;) <i class="ri-information-line text-info" id="dieselIncomingTooltip" data-bs-toggle="tooltip" data-bs-placement="top" title=""></i></th>
                                                             <th><input type="number" class="form-control" id="dieselIncoming" name="dieselIncoming" style="background-color:white;text-align: center;" value="0"></th>
                                                             <th></th>
                                                             <!-- <th>Last Meter Reading</th>
                                                             <th><input type="number" class="form-control" id="dieselLastMeterReading" name="dieselLastMeterReading" style="background-color:white;text-align: center;" value="0"></th> -->
-                                                            <th>Total</th>
+                                                            <th><?=t('total_code')?></th>
                                                             <th><input type="number" class="form-control" id="totalDiesel" name="totalDiesel" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                             <th></th>
                                                         </tr>
                                                         <tr>
                                                             <th colspan="5"></th>
-                                                            <th>Total Usage</th>                                                            
+                                                            <th><?=t('total_usage_code')?></th>                                                            
                                                             <th><input type="number" class="form-control" id="totalDieselUsage" name="totalDieselUsage" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                             <th></th>
                                                         </tr>
@@ -501,36 +531,36 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                             </div>
                                             <div class="row mb-3">
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
-                                                    <h5 class="card-title mb-0">Transport / Burner</h5>
-                                                    <button type="button" class="btn btn-danger add-other-diesel" id="addOtherDiesel">Add</button>
+                                                    <h5 class="card-title mb-0"><?=t('transport_code')?> / <?=t('burner_code')?></h5>
+                                                    <button type="button" class="btn btn-danger add-other-diesel" id="addOtherDiesel"><?=t('add_code')?></button>
                                                 </div>
                                             </div>
                                             <div class="row">
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th width="10%">No</th>
-                                                            <th>Type</th>
-                                                            <th>Vehicle No / Others</th>
-                                                            <th>1st Reading</th>
-                                                            <th>2nd Reading</th>
-                                                            <th>Usage</th>
-                                                            <th>Action</th>
+                                                            <th width="10%"><?=t('no_code')?></th>
+                                                            <th><?=t('type_code')?></th>
+                                                            <th><?=t('vehicle_no_others_code')?></th>
+                                                            <th><?=t('first_reading_code')?></th>
+                                                            <th><?=t('second_reading_code')?></th>
+                                                            <th><?=t('usage_code')?></th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody id="otherDieselTable"></tbody>
                                                     <tfoot>
                                                         <tr>
                                                             <th colspan="4"></th>
-                                                            <th>Total Transport Usage</th>
+                                                            <th><?=t('total_transport_usage_code')?></th>
                                                             <th><input type="number" class="form-control" id="otherDieselTotalTransportUsage" name="otherDieselTotalTransportUsage" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                             <th></th>
                                                         </tr>
                                                         <tr>
-                                                            <th colspan="2">Burner Usage</th>
+                                                            <th colspan="2"><?=t('burner_usage_code')?></th>
                                                             <th><input type="number" class="form-control" id="otherDieselBurnerUsage" name="otherDieselBurnerUsage" style="background-color:white;text-align: center;" value="0"></th>
                                                             <th></th>
-                                                            <th>Total Production</th>
+                                                            <th><?=t('total_production_code')?></th>
                                                             <th><input type="number" class="form-control" id="totalDieselProduction" name="totalDieselProduction" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                             <th></th>
                                                         </tr>
@@ -547,8 +577,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         <div class="card-header">
                                             <div class="row">
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
-                                                    <h5 class="card-title mb-0">Hotoil</h5>
-                                                    <button type="button" class="btn btn-danger add-hotoil" id="addHotoil">Add Hotoil</button>
+                                                    <h5 class="card-title mb-0"><?=t('hotoil_code')?></h5>
+                                                    <button type="button" class="btn btn-danger add-hotoil" id="addHotoil"><?=t('add_hotoil_code')?></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -557,14 +587,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th width="10%">No</th>
-                                                            <th>Hotoil</th>
-                                                            <th>Action</th>
+                                                            <th width="10%"><?=t('no_code')?></th>
+                                                            <th><?=t('hotoil_code')?></th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody id="hotoilTable"></tbody>
                                                     <tfoot>
-                                                        <th>Total</th>
+                                                        <th><?=t('total_code')?></th>
                                                         <th><input type="number" class="form-control" id="totalHotoil" name="totalHotoil" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                         <th></th>
                                                     </tfoot>
@@ -580,8 +610,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         <div class="card-header">
                                             <div class="row">
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
-                                                    <h5 class="card-title mb-0">Other Bitumen</h5>
-                                                    <button type="button" class="btn btn-danger add-pg-76" id="addpg76">Add</button>
+                                                    <h5 class="card-title mb-0"><?=t('other_bitumen_code')?></h5>
+                                                    <button type="button" class="btn btn-danger add-pg-76" id="addpg76"><?=t('add_code')?></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -590,20 +620,20 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th>Name</th>
-                                                            <th>Incoming</th>
-                                                            <th>Status</th>
-                                                            <!-- <th>Temperature (&deg;C)</th> -->
-                                                            <th>Level (mm)</th>
-                                                            <th>Actual Level (mm)</th>
+                                                            <th><?=t('name_code')?></th>
+                                                            <th><?=t('incoming_code')?></th>
+                                                            <th><?=t('status_code')?></th>
+                                                            <!-- <th><?=t('temperature_code')?> (&deg;C)</th> -->
+                                                            <th><?=t('level_code')?> (mm)</th>
+                                                            <th><?=t('actual_level_code')?> (mm)</th>
                                                             <th>MT</th>
-                                                            <th>Action</th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody id="pg76Table"></tbody>
                                                     <tfoot>
                                                         <th colspan="4"></th>
-                                                        <th>Total</th>
+                                                        <th><?=t('total_code')?></th>
                                                         <th><input type="number" class="form-control" id="totalPg76" name="totalPg76" style="background-color:white;text-align: center;" value="0" readonly></th>
                                                         <!-- <th><input type="number" class="form-control" id="totalTemp" name="totalTemp" style="background-color:white;text-align: center; visibility:hidden;" value="0" readonly></th>
                                                         <th><input type="number" class="form-control" id="totalLevel" name="totalLevel" style="background-color:white;text-align: center;" value="0" readonly></th> -->
@@ -621,8 +651,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         <div class="card-header">
                                             <div class="row">
                                                 <div class="col-12 d-flex justify-content-between align-items-center">
-                                                    <h5 class="card-title mb-0">Fiber & Additive</h5>
-                                                    <button type="button" class="btn btn-danger add-fibre" id="addFibre">Add</button>
+                                                    <h5 class="card-title mb-0"><?=t('fiber_additive_code')?></h5>
+                                                    <button type="button" class="btn btn-danger add-fibre" id="addFibre"><?=t('add_code')?></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -631,11 +661,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <thead>
                                                         <tr>
-                                                            <th>Name</th>
-                                                            <th>Type (kg/bag)</th>
-                                                            <th>No. of Bags</th>
-                                                            <th>Quantity (mt)</th>
-                                                            <th>Action</th>
+                                                            <th><?=t('name_code')?></th>
+                                                            <th><?=t('type_code')?> (kg/bag)</th>
+                                                            <th><?=t('no_of_bags_code')?></th>
+                                                            <th><?=t('quantity_code')?> (mt)</th>
+                                                            <th><?=t('action_code')?></th>
                                                         </tr>
                                                     </thead>
                                                     <tr>
@@ -681,7 +711,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                 <table class="table table-primary" style="text-align: center;">
                                                     <tbody>
                                                         <tr>
-                                                            <th>Aggregrates</th>
+                                                            <th><?=t('aggregates_code')?></th>
                                                             <th>40mm</th>
                                                             <th>28mm</th>
                                                             <th>20mm</th>
@@ -690,7 +720,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                             <th>QD</th>
                                                         </tr>
                                                         <tr>
-                                                            <td>Quantity (mt)</td>
+                                                            <td><?=t('quantity_code')?> (mt)</td>
                                                             <td><input type="number" class="form-control" id="40mm" name="40mm"></td>
                                                             <td><input type="number" class="form-control" id="28mm" name="28mm"></td>
                                                             <td><input type="number" class="form-control" id="20mm" name="20mm"></td>
@@ -699,16 +729,16 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                             <td><input type="number" class="form-control" id="QD" name="QD"></td>
                                                         </tr>
                                                         <tr>
-                                                            <th>Emulsion</th>
+                                                            <th><?=t('emulsion_code')?></th>
                                                             <th>RS1-K</th>
                                                             <th>K1-40</th>
                                                             <th>SS1K</th>
-                                                            <th>Others</th>
-                                                            <th>Transport</th>
-                                                            <th>Burner</th>
+                                                            <th><?=t('others_code')?></th>
+                                                            <th><?=t('transport_code')?></th>
+                                                            <th><?=t('burner_code')?></th>
                                                         </tr>
                                                         <tr>
-                                                            <td>Quantity (dr)</td>
+                                                            <td><?=t('quantity_code')?> (dr)</td>
                                                             <td><input type="number" class="form-control" id="rs1k" name="rs1k"></td>
                                                             <td><input type="number" class="form-control" id="k140" name="k140"></td>
                                                             <td><input type="number" class="form-control" id="ss1k" name="ss1k"></td>
@@ -718,16 +748,16 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                         </tr>
                                                         <tr>
                                                             <th colspan="3">OPC</th>
-                                                            <th colspan="3">Lime/Filler</th>
+                                                            <th colspan="3"><?=t('lime_filler_code')?></th>
                                                             <th></th>
                                                         </tr>
                                                         <tr>
-                                                            <td>D/O No</td>
-                                                            <td>Incoming (mt)</td>
-                                                            <td>Quantity (mt)</td>
-                                                            <td>D/O No</td>
-                                                            <td>Incoming (mt)</td>
-                                                            <td>Quantity (mt)</td>
+                                                            <td><?=t('do_no_code')?></td>
+                                                            <td><?=t('incoming_code')?> (mt)</td>
+                                                            <td><?=t('quantity_code')?> (mt)</td>
+                                                            <td><?=t('do_no_code')?></td>
+                                                            <td><?=t('incoming_code')?> (mt)</td>
+                                                            <td><?=t('quantity_code')?> (mt)</td>
                                                             <td></td>
                                                         </tr>
                                                         <tr>
@@ -748,8 +778,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                             </div>
                             <div class="col-lg-12">
                                 <div class="hstack gap-2 justify-content-end">
-                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
-                                    <button type="button" class="btn btn-danger" id="submitSite">Submit</button>
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=t('close_code')?></button>
+                                    <button type="button" class="btn btn-danger" id="submitSite"><?=t('submit_code')?></button>
                                 </div>
                             </div><!--end col-->                                                               
                         </form>
@@ -757,17 +787,83 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 </div><!-- /.modal-content -->
             </div><!-- /.modal-dialog -->
         </div><!-- /.modal -->
+        <div class="modal fade" id="cancelModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form role="form" id="cancelForm">
+                        <div class="modal-header bg-gray-dark color-palette">
+                            <h4 class="modal-title"><?=t('cancel_stock_take_code')?></h4>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="cancelId" name="id">
+                            <div class="form-group">
+                                <label for="cancelReason"><?=t('cancel_reason_code')?> *</label>
+                                <textarea class="form-control" id="cancelReason" name="cancelReason" rows="3" required></textarea>
+                                <div class="invalid-feedback"><?=t('fill_cancel_reason_code')?></div>
+                            </div>
+                        </div>
+                        <div class="modal-footer justify-content-between bg-gray-dark color-palette">
+                            <button type="button" class="btn btn-primary" data-bs-dismiss="modal"><?=t('close_code')?></button>
+                            <button type="button" class="btn btn-danger" id="submitCancel"><?=t('cancel_stock_take_code')?></button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="modal fade" id="bulkRefreshModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-gray-dark color-palette">
+                        <h4 class="modal-title"><?=t('bulk_refresh_stock_take_code')?></h4>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="bulkFromDate" class="form-label"><?=t('from_date_code')?> *</label>
+                            <input type="text" class="form-control" id="bulkFromDate" placeholder="<?=t('please_select_code')?>">
+                        </div>
+                        <div class="mb-3">
+                            <label for="bulkToDate" class="form-label"><?=t('to_date_code')?> *</label>
+                            <input type="text" class="form-control" id="bulkToDate" placeholder="<?=t('please_select_code')?>">
+                        </div>
+                        <div class="mb-3">
+                            <label for="bulkPlant" class="form-label"><?=t('plant_code')?></label>
+                            <select id="bulkPlant" class="form-select">
+                                <?php mysqli_data_seek($plant, 0); ?>
+                                <?php while($rowPlantB=mysqli_fetch_assoc($plant)){ ?>
+                                    <option value="<?=$rowPlantB['id'] ?>"><?=$rowPlantB['name'] ?></option>
+                                <?php } ?>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="bulkBatchDrum" class="form-label"><?=t('batch_drum_code')?></label>
+                            <select id="bulkBatchDrum" class="form-select">
+                                <option value="">-</option>
+                                <option value="Batch"><?=t('batch_code')?></option>
+                                <option value="Drum"><?=t('drum_code')?></option>
+                            </select>
+                        </div>
+                        <div id="bulkProgress" class="text-muted small"></div>
+                    </div>
+                    <div class="modal-footer justify-content-between bg-gray-dark color-palette">
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal"><?=t('close_code')?></button>
+                        <button type="button" class="btn btn-warning" id="startBulkRefresh"><?=t('start_refresh_code')?></button>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="modal fade" id="uploadModal">
             <div class="modal-dialog modal-xl" style="max-width: 90%;">
                 <div class="modal-content">
                     <form role="form" id="uploadForm">
                         <div class="modal-header bg-gray-dark color-palette">
-                            <h4 class="modal-title">Upload Excel File</h4>
+                            <h4 class="modal-title"><?=t('upload_excel_file_code')?></h4>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body">
                             <input type="file" id="fileInput" accept=".xlsx,.xls">
-                            <button type="button" class="btn btn-info btn-sm" id="previewButton">Preview Data</button>
+                            <button type="button" class="btn btn-info btn-sm" id="previewButton"><?=t('preview_data_code')?></button>
                             <div id="sheetTabs" class="mt-3" style="display:none;">
                                 <ul class="nav nav-tabs" id="sheetTabList" role="tablist"></ul>
                             </div>
@@ -776,8 +872,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                             <input type="hidden" id="excelActiveSheet" name="excelActiveSheet">
                         </div>
                         <div class="modal-footer justify-content-between bg-gray-dark color-palette">
-                            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
-                            <button type="button" class="btn btn-danger" id="submitBom">Save changes</button>
+                            <button type="button" class="btn btn-primary" data-bs-dismiss="modal"><?=t('close_code')?></button>
+                            <button type="button" class="btn btn-danger" id="submitBom"><?=t('save_changes_code')?></button>
                         </div>
                     </form>
                 </div>
@@ -787,7 +883,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             <div class="modal-dialog modal-xl" style="max-width: 50%;">
                 <div class="modal-content">
                     <div class="modal-header bg-gray-dark color-palette">
-                        <h4 class="modal-title">Error Log</h4>
+                        <h4 class="modal-title"><?=t('error_log_code')?></h4>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
@@ -817,15 +913,17 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             </td>
             <td>
                 <select class="form-select" id="bitumenStatus" name="bitumenStatus">
-                    <option value="Filled">Filled</option>
-                    <option value="Empty">Empty</option>
+                    <option value="Filled"><?=t('filled_code')?></option>
+                    <option value="Empty"><?=t('empty_code')?></option>
                 </select>
             </td>
             <td>
                 <input type="number" class="form-control" id="temp" name="temp" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="100.00" required>
             </td>
             <td>
-                <input type="number" class="form-control" id="level" name="level" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0.00" required>
+                <select class="form-select" id="level" name="level" required>
+                    <option value="0.00">0.00</option>
+                </select>
             </td>
             <td>
                 <input type="number" class="form-control" id="actualLevel" name="actualLevel" style="background-color:white;" value="0.00" required readonly>
@@ -861,8 +959,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             </td>
             <td>
                 <select class="form-select" id="lfoStatus" name="lfoStatus">
-                    <option value="Filled">Filled</option>
-                    <option value="Empty">Empty</option>
+                    <option value="Filled"><?=t('filled_code')?></option>
+                    <option value="Empty"><?=t('empty_code')?></option>
                 </select>
             </td>
             <td>
@@ -878,9 +976,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 <input type="number" class="form-control" id="lfoVolume" name="lfoVolume" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0.00" required>
             </td>
             <td>
-                <input type="number" class="form-control" id="lfoWeight" name="lfoWeight" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0.00" required>
+                <input type="number" class="form-control" id="lfoWeight" name="lfoWeight" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0.00" required>            
             </td>
-            <td class="d-flex justify-content-center">
+            <td class="text-center">
                 <button class="btn btn-danger" id="remove" style="background-color: #f06548;">
                     <i class="fa fa-times"></i>
                 </button>
@@ -902,8 +1000,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             </td>
             <td>
                 <select class="form-select" id="dieselStatus" name="dieselStatus">
-                    <option value="Filled">Filled</option>
-                    <option value="Empty">Empty</option>
+                    <option value="Filled"><?=t('filled_code')?></option>
+                    <option value="Empty"><?=t('empty_code')?></option>
                 </select>
             </td>
             <td>
@@ -936,7 +1034,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             </td>
             <td>
                 <select class="form-select" id="otherDieselType" name="otherDieselType">
-                    <option value="Transport">Transport</option>
+                    <option value="Transport"><?=t('transport_code')?></option>
                     <!-- <option value="Hotoil">Hotoil</option> -->
                     <!-- <option value="Burner">Burner</option> -->
                 </select>
@@ -1020,8 +1118,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             </td>
             <td>
                 <select class="form-select" id="pg76Status" name="pg76Status">
-                    <option value="Filled">Filled</option>
-                    <option value="Empty">Empty</option>
+                    <option value="Filled"><?=t('filled_code')?></option>
+                    <option value="Empty"><?=t('empty_code')?></option>
                 </select>
             </td>
             <td style="display: none;">
@@ -1096,6 +1194,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
     <script type="text/javascript">
 
+    var MSG = <?= json_encode($translations, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
     var permissions = <?= json_encode($_SESSION['permissions']) ?>;
     var isSADMIN = <?= json_encode($_SESSION['roles'] == 'SADMIN') ?>;
     var lfoRawMatCode = <?= json_encode($lfoRawMatCode ?? 'LFFO001') ?>;
@@ -1106,14 +1205,19 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
     var bitumenCount = $("#bitumenTable").find(".details").length;
     var lfoCount = $("#lfoTable").find(".details").length;
+    var lfoIncomingBySupplier = {};
     var dieselCount = $("#dieselTable").find(".details").length;
     var otherDieselCount = $("#otherDieselTable").find(".details").length;
     var hotoilCount = $("#hotoilTable").find(".details").length;
     var pg76Count = $("#pg76Table").find(".details").length;
     var fibreCount = $("#fibreTable").find(".details").length;
-    var bitumenIncomingTooltipText = 'Total incoming weight is pulled from supplier weight from purchase';
-    var lfoIncomingTooltipText = 'Total incoming weight is pulled from supplier weight from purchase';
-    var dieselIncomingTooltipText = 'Total incoming weight is pulled from supplier weight from purchase';
+    var bitumenIncomingTooltipText = MSG.incoming_tooltip_code;
+    var lfoIncomingTooltipText = MSG.incoming_tooltip_code;
+    var dieselIncomingTooltipText = MSG.incoming_tooltip_code;
+    var bitumenLevels = [];
+    var bulkRefreshing = false;
+    var bulkQueue = [];
+    var bulkIndex = 0;
 
     $(function () {
         const today = new Date();
@@ -1123,9 +1227,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         yesterday.setDate(yesterday.getDate() - 1);
 
         // Initialize all Select2 elements in the modal
-        $('#addModal .select2').select2({
+        $('#addModal select.select2').select2({
             allowClear: true,
-            placeholder: "Please Select",
+            placeholder: MSG.please_select_code,
             dropdownParent: $('#addModal') // Ensures dropdown is not cut off
         });
 
@@ -1155,11 +1259,47 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             defaultDate: new Date(new Date(today).setHours(23, 59, 0, 0))
         });
         
-        $('#datetime').flatpickr({
-            dateFormat: "d-m-Y H:i",
+        $('#declarationDate').flatpickr({
+            dateFormat: "d-m-Y",
+            defaultDate: today,
+            maxDate: "today",
+            allowInput: true,
+            parseDate: function(str) {
+                // accept "7-12-2026", "07/12/2026", "07.12.2026", "07122026"
+                var s = str.trim();
+                var m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/) || s.match(/^(\d{2})(\d{2})(\d{4})$/);
+                if (!m) return undefined;
+                var dd = +m[1], mm = +m[2], yy = +m[3];
+                var d = new Date(yy, mm - 1, dd);
+                if (d.getFullYear() !== yy || d.getMonth() !== mm - 1 || d.getDate() !== dd) return undefined;
+                return d;
+            }
+        });
+
+        $('#declarationTime').flatpickr({
             enableTime: true,
+            noCalendar: true,
             time_24hr: true,
-            defaultDate: today
+            dateFormat: "H:i",
+            allowInput: true,
+            parseDate: function(str) {
+                // accept "9:30", "09:30", "0930", "930", "9.30"
+                var s = str.trim().replace(/[.\s]/g, ':');
+                var m = s.match(/^(\d{1,2}):?(\d{2})$/);
+                if (!m) return undefined;
+                var h = +m[1], i = +m[2];
+                if (h > 23 || i > 59) return undefined;
+                var d = new Date();
+                d.setHours(h, i, 0, 0);
+                return d;
+            }
+        });
+
+        // Combine date + time into hidden #datetime (d-m-Y H:i)
+        $('#declarationDate, #declarationTime').on('change', function(){
+            var d = $('#declarationDate').val();
+            var t = $('#declarationTime').val();
+            $('#datetime').val(d && t ? d + ' ' + t : '').trigger('change');
         });
 
         var fromDateI = $('#fromDateSearch').val();
@@ -1174,7 +1314,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             'serverSide': true,
             'searching': true,
             'serverMethod': 'post',
-            'order': [[ 1, 'asc' ]],
+            'order': [[ 2, 'asc' ]],
             'columnDefs': [ 
                 { orderable: false, targets: [0] },
                 // { orderable: false, targets: [4] },
@@ -1193,9 +1333,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             },
             'columns': [
                 { data: 'no' },
+                { data: 'stock_take_no' },
                 { data: 'plant' },
                 { data: 'batch_drum' },
                 { data: 'declaration_datetime' },
+                { data: 'remarks' },
                 // { data: 'totalSixtySeventy' },
                 // { data: 'totalTemperature' },
                 // { data: 'totalLevel' },
@@ -1210,7 +1352,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     render: function ( data, type, row ) {
                         var buttons = '';
 
-                        if (isSADMIN || (permissions['Stock Management'] && permissions['Stock Management']['Stock Take'] && ['edit', 'delete'].some(p => permissions['Stock Management']['Stock Take'].includes(p)))) {
+                        if (isSADMIN || (permissions['Stock Management'] && permissions['Stock Management']['Stock Take'] && ['edit', 'print', 'cancelled'].some(p => permissions['Stock Management']['Stock Take'].includes(p)))) {
                             buttons += `
                                 <div class="dropdown d-inline-block">
                                     <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -1222,7 +1364,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         buttons += `
                                             <li>
                                                 <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
-                                                    <i class="ri-edit-line align-bottom me-2 text-muted"></i> Edit
+                                                    <i class="ri-edit-line align-bottom me-2 text-muted"></i> ${MSG.edit_code}
                                                 </a>
                                             </li>
                                         `;
@@ -1232,7 +1374,17 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                         buttons += `
                                             <li>
                                                 <a class="dropdown-item" onclick="printDeclaration(${data})">
-                                                    <i class="ri-printer-line align-bottom me-2 text-muted"></i> Print
+                                                    <i class="ri-printer-line align-bottom me-2 text-muted"></i> ${MSG.print_code}
+                                                </a>
+                                            </li>
+                                        `;
+                                    }
+
+                                    if (isSADMIN || (permissions['Stock Management'] && permissions['Stock Management']['Stock Take'] && permissions['Stock Management']['Stock Take'].includes('cancelled'))){
+                                        buttons += `
+                                            <li>
+                                                <a class="dropdown-item" onclick="deactivate(${data})">
+                                                    <i class="ri-close-circle-line align-bottom me-2 text-muted"></i> ${MSG.cancel_code}
                                                 </a>
                                             </li>
                                         `;
@@ -1264,7 +1416,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 'serverSide': true,
                 'searching': true,
                 'serverMethod': 'post',
-                'order': [[ 1, 'asc' ]],
+                'order': [[ 2, 'asc' ]],
                 'columnDefs': [ 
                     { orderable: false, targets: [0] },
                     // { orderable: false, targets: [4] },
@@ -1283,9 +1435,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 },
                 'columns': [
                     { data: 'no' },
+                    { data: 'stock_take_no' },
                     { data: 'plant' },
                     { data: 'batch_drum' },
                     { data: 'declaration_datetime' },
+                    { data: 'remarks' },
                     // { data: 'totalSixtySeventy' },
                     // { data: 'totalTemperature' },
                     // { data: 'totalLevel' },
@@ -1300,7 +1454,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         render: function ( data, type, row ) {
                             var buttons = '';
 
-                            if (isSADMIN || (permissions['Stock Management'] && permissions['Stock Management']['Stock Take'] && ['edit', 'delete'].some(p => permissions['Stock Management']['Stock Take'].includes(p)))) {
+                            if (isSADMIN || (permissions['Stock Management'] && permissions['Stock Management']['Stock Take'] && ['edit', 'print', 'cancelled'].some(p => permissions['Stock Management']['Stock Take'].includes(p)))) {
                                 buttons += `
                                     <div class="dropdown d-inline-block">
                                         <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -1312,7 +1466,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                             buttons += `
                                                 <li>
                                                     <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
-                                                        <i class="ri-edit-line align-bottom me-2 text-muted"></i> Edit
+                                                        <i class="ri-edit-line align-bottom me-2 text-muted"></i> ${MSG.edit_code}
                                                     </a>
                                                 </li>
                                             `;
@@ -1322,7 +1476,17 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                             buttons += `
                                                 <li>
                                                     <a class="dropdown-item" onclick="printDeclaration(${data})">
-                                                        <i class="ri-printer-line align-bottom me-2 text-muted"></i> Print
+                                                        <i class="ri-printer-line align-bottom me-2 text-muted"></i> ${MSG.print_code}
+                                                    </a>
+                                                </li>
+                                            `;
+                                        }
+
+                                        if (isSADMIN || (permissions['Stock Management'] && permissions['Stock Management']['Stock Take'] && permissions['Stock Management']['Stock Take'].includes('cancelled'))){
+                                            buttons += `
+                                                <li>
+                                                    <a class="dropdown-item" onclick="deactivate(${data})">
+                                                        <i class="ri-close-circle-line align-bottom me-2 text-muted"></i> ${MSG.cancel_code}
                                                     </a>
                                                 </li>
                                             `;
@@ -1350,9 +1514,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             pg79Count = 0;
             fibreCount = 0;
 
-            bitumenIncomingTooltipText = 'Total incoming weight is pulled from supplier weight from purchase';
-            lfoIncomingTooltipText = 'Total incoming weight is pulled from supplier weight from purchase';
-            dieselIncomingTooltipText = 'Total incoming weight is pulled from supplier weight from purchase';
+            bitumenIncomingTooltipText = MSG.incoming_tooltip_code;
+            lfoIncomingTooltipText = MSG.incoming_tooltip_code;
+            dieselIncomingTooltipText = MSG.incoming_tooltip_code;
 
             $('#bitumenIncomingTooltip').attr('title', bitumenIncomingTooltipText).tooltip();
             $('#lfoIncomingTooltip').attr('title', lfoIncomingTooltipText).tooltip();
@@ -1361,7 +1525,13 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#addModal').find('#bitumenId').val("");
             $('#addModal').find('#plant').val("").trigger('change');
             $('#addModal').find('#batchDrum').val("").trigger('change');
-            $('#addModal').find('#datetime').val(formatDate4(today));
+            $('#addModal').find('#remarks').val('');
+            $('#addModal').find('#stockTakeNo').val('');
+            // Refresh max so a page left open past midnight allows the new day
+            $('#declarationDate')[0]._flatpickr.set('maxDate', new Date());
+            $('#declarationDate')[0]._flatpickr.setDate(today);
+            $('#declarationTime')[0]._flatpickr.clear();
+            $('#addModal').find('#datetime').val('');
             $('#bitumenTable').html('');
             $('#addModal').find('#totalSixtySeventy').val(0);
             $('#addModal').find('#bitumenIncoming').val(0);
@@ -1461,7 +1631,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#addModal .select2[required]').each(function () {
                 var select2Field = $(this);
                 var select2Container = select2Field.next('.select2-container'); // Get Select2 UI
-                var errorMsg = "<span class='select2-error text-danger' style='font-size: 11.375px;'>Please fill in the field.</span>";
+                var errorMsg = "<span class='select2-error text-danger' style='font-size: 11.375px;'>" + MSG.fill_field_code + "</span>";
 
                 // Check if the value is empty
                 if (select2Field.val() === "" || select2Field.val() === null) {
@@ -1491,15 +1661,15 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         $("#successBtn").attr('data-toast-text', obj.message);
                         $("#successBtn").click();
                     }
-                    else if(obj.status === 'failed'){
+                    else{
                         $('#spinnerLoading').hide();
-                        alert(obj.message);
-                        $("#failBtn").attr('data-toast-text', obj.message );
+                        $("#failBtn").attr('data-toast-text', obj.message || MSG.failed_to_save_code);
                         $("#failBtn").click();
                     }
-                    else{
-
-                    }
+                }).fail(function(){
+                    $('#spinnerLoading').hide();
+                    $("#failBtn").attr('data-toast-text', MSG.failed_save_try_again_code);
+                    $("#failBtn").click();
                 });
             }
         });
@@ -1535,14 +1705,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     }, 500);
                 }
                 else if(obj.status === 'failed'){
-                    toastr["error"](obj.message, "Failed:");
+                    toastr["error"](obj.message, MSG.failed_code);
                 }
                 else{
-                    toastr["error"]("Something wrong when activate", "Failed:");
+                    toastr["error"](MSG.something_wrong_code, MSG.failed_code);
                 }
             }).fail(function(error){
                 console.error("Error exporting PDF:", error);
-                alert("An error occurred while generating the PDF.");
+                alert(MSG.pdf_error_code);
             });
         });
 
@@ -1593,13 +1763,15 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var plantCode = $('#plantCode').val();
             var batchDrum = $('#batchDrum').val();
 
+            if (!declarationDate) return;
+
             if (plantId && batchDrum){
                 // Get Previous Stock Take
                 getPrevStockTake(plantId, batchDrum, declarationDate);
 
                 if (plantCode){
                     // getPo(plantCode, batchDrum, declarationDate);
-                    getIncoming(plantCode, batchDrum, declarationDate);
+                    getIncoming(plantCode, batchDrum, declarationDate, applyLfoIncoming);
                 }
             }
         });
@@ -1611,6 +1783,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var batchDrum = $(this).val();
 
             if (plantId && batchDrum){
+                // Load Bitumen Level options from Calculation Setup
+                loadBitumenLevels(plantId, batchDrum);
+
                 // Load Assets based on selected plant and batch drum
                 loadAssets(plantId, batchDrum);
 
@@ -1619,7 +1794,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
                 if (plantCode){
                     // getPo(plantCode, batchDrum, declarationDate);
-                    getIncoming(plantCode, batchDrum, declarationDate);
+                    getIncoming(plantCode, batchDrum, declarationDate, applyLfoIncoming);
                 }
             }
         });
@@ -1643,8 +1818,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var row = $(this).closest('tr');
             var status = $(this).val();
             var temp = row.find('input[id^="temp"]').val();
-            var level = row.find('input[id^="level"]').val();
+            var level = row.find('select[id^="level"]').val();
             var height = (parseFloat(row.find('input[id^="bitumenHeight"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="assetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -1652,11 +1828,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="actualLevel"]').val(actualLevel.toFixed(2));  
+            row.find('input[id^="actualLevel"]').val(actualLevel.toFixed(2));
             
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="sixtyseventy"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalSixtySeventy").trigger('change');
                 });
@@ -1673,8 +1849,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var row = $(this).closest('tr');
             var status =row.find('select[id^="bitumenStatus"]').val();
             var temp = $(this).val();
-            var level = row.find('input[id^="level"]').val();
+            var level = row.find('select[id^="level"]').val();
             var height = (parseFloat(row.find('input[id^="bitumenHeight"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="assetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -1686,7 +1863,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="sixtyseventy"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalSixtySeventy").trigger('change');
                 });
@@ -1697,7 +1874,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         });
 
         // Event delegation for level
-        $("#bitumenTable").on('change', 'input[id^="level"]', function(){
+        $("#bitumenTable").on('change', 'select[id^="level"]', function(){
             var plantId = $('#plant').val();
             var batchDrum = $('#batchDrum').val();
             var row = $(this).closest('tr');
@@ -1705,6 +1882,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="temp"]').val();
             var level = $(this).val();
             var height = (parseFloat(row.find('input[id^="bitumenHeight"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="assetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -1716,7 +1894,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="sixtyseventy"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalSixtySeventy").trigger('change');
                 });
@@ -1755,7 +1933,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $("#bitumenTable").find('#name:last').attr('name', 'name['+bitumenCount+']').attr("id", "name" + bitumenCount).css("text-align", "center").val(asset ? asset.name : '').prop('readonly', asset ? true : false);
             $("#bitumenTable").find('#bitumenStatus:last').attr('name', 'bitumenStatus['+bitumenCount+']').attr("id", "bitumenStatus" + bitumenCount);
             $("#bitumenTable").find('#temp:last').attr('name', 'temp['+bitumenCount+']').attr("id", "temp" + bitumenCount).css("text-align", "center");
-            $("#bitumenTable").find('#level:last').attr('name', 'level['+bitumenCount+']').attr("id", "level" + bitumenCount).css("text-align", "center");
+            fillLevelSelect($("#bitumenTable").find('#level:last').attr('name', 'level['+bitumenCount+']').attr("id", "level" + bitumenCount).css("text-align", "center"), '');
             $("#bitumenTable").find('#actualLevel:last').attr('name', 'actualLevel['+bitumenCount+']').attr("id", "actualLevel" + bitumenCount).css("text-align", "center");
             $("#bitumenTable").find('#sixtyseventy:last').attr('name', 'sixtyseventy['+bitumenCount+']').attr("id", "sixtyseventy" + bitumenCount).css("text-align", "center");
 
@@ -1782,6 +1960,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('input[id^="lfoWeight"]').trigger('change');
 
             lfoCount--;
+        });
+
+        // Supplier picked by hand: re-allocate LFO incoming
+        $("#lfoTable").on('change', 'select[id^="lfoSupplier"]', function(){
+            applyLfoIncoming();
         });
 
         // Event delegation for lfoIncomingVolume
@@ -1913,9 +2096,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $("#lfoTable").find('#lfoNo:last').attr('name', 'lfoNo['+lfoCount+']').attr("id", "lfoNo" + lfoCount).css("text-align", "center").val(lfoCount + 1);
             $("#lfoTable").find('#lfoSupplier:last').attr('name', 'lfoSupplier['+lfoCount+']').attr("id", "lfoSupplier" + lfoCount).css("text-align", "center").select2({
                 allowClear: true,
-                placeholder: "Please Select",
+                placeholder: MSG.please_select_code,
                 dropdownParent: $('#lfoTable') // Prevents dropdown cutoff inside modals/tables
-            });
+            }).val(asset ? asset.supplier_id || '' : '').trigger('change.select2');
             $("#lfoTable").find('#lfoName:last').attr('name', 'lfoName['+lfoCount+']').attr("id", "lfoName" + lfoCount).css("text-align", "center").val(asset ? asset.name : '').prop('readonly', asset ? true : false);
             $("#lfoTable").find('#lfoStatus:last').attr('name', 'lfoStatus['+lfoCount+']').attr("id", "lfoStatus" + lfoCount);
             $("#lfoTable").find('#lfoIncomingVolume:last').attr('name', 'lfoIncomingVolume['+lfoCount+']').attr("id", "lfoIncomingVolume" + lfoCount);
@@ -1989,7 +2172,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     $('#addModal').find('#totalDiesel').trigger('change');
                 });
             } else {
-                row.find('input[id^="dieselVolume"]').val('0.00');
+                // No level: keep the volume the user typed in by hand
                 row.find('input[id^="dieselWeight"]').val('0.00');
                 $('#addModal').find('#totalDiesel').trigger('change');
             }
@@ -2032,7 +2215,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     $('#addModal').find('#totalDiesel').trigger('change');
                 });
             } else {
-                row.find('input[id^="dieselVolume"]').val('0.00');
+                // No level: keep the volume the user typed in by hand
                 row.find('input[id^="dieselWeight"]').val('0.00');
                 $('#addModal').find('#totalDiesel').trigger('change');
             }
@@ -2112,9 +2295,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             // $("#dieselTable").find('#dieselWeight:last').attr('name', 'dieselWeight['+dieselCount+']').attr("id", "dieselWeight" + dieselCount).css("text-align", "center");
 
             // // Initialize all Select2 elements in the modal
-            // $('#addModal .select2').select2({
+            // $('#addModal select.select2').select2({
             //     allowClear: true,
-            //     placeholder: "Please Select",
+            //     placeholder: MSG.please_select_code,
             //     dropdownParent: $('#addModal') // Ensures dropdown is not cut off
             // });
 
@@ -2291,6 +2474,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="pg76Temp"]').val();
             var level = row.find('input[id^="pg76Level"]').val();
             var height = (parseFloat(row.find('input[id^="pg76Height"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="pg76AssetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -2302,7 +2486,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="pgSeventySix"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalPg76").trigger('change');
                 });
@@ -2321,6 +2505,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = $(this).val();
             var level = row.find('input[id^="pg76Level"]').val();
             var height = (parseFloat(row.find('input[id^="pg76Height"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="pg76AssetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -2332,7 +2517,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="pgSeventySix"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalPg76").trigger('change');
                 });
@@ -2351,6 +2536,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var temp = row.find('input[id^="pg76Temp"]').val();
             var level = $(this).val();
             var height = (parseFloat(row.find('input[id^="pg76Height"]').val()) || 0) * 1000;
+            var assetId = row.find('input[id^="pg76AssetId"]').val();
             var actualLevel = 0;
 
             // Calculate actual level based on status, level, and height
@@ -2362,7 +2548,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
-                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, function(weight){
+                calculateBitumenWeight(plantId, batchDrum, actualLevel, temp, assetId, function(weight){
                     row.find('input[id^="pgSeventySix"]').val(weight.toFixed(2));
                     $('#addModal').find("#totalPg76").trigger('change');
                 });
@@ -2399,7 +2585,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $("#pg76Table").find('#pg76No:last').attr('name', 'pg76No['+pg76Count+']').attr("id", "pg76No" + pg76Count).css("text-align", "center").val(pg76Count + 1);
             $("#pg76Table").find('#pg76Name:last').attr('name', 'pg76Name['+pg76Count+']').attr("id", "pg76Name" + pg76Count).css("text-align", "center").select2({
                 allowClear: true,
-                placeholder: "Please Select",
+                placeholder: MSG.please_select_code,
                 dropdownParent: $('#pg76Table') // Prevents dropdown cutoff inside modals/tables
             });;
             $("#pg76Table").find('#pg76Incoming:last').attr('name', 'pg76Incoming['+pg76Count+']').attr("id", "pg76Incoming" + pg76Count).css("text-align", "center");
@@ -2542,7 +2728,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         });
 
         $('#refreshBtn').on('click', function(){
-            if (!confirm('This will reset previous reading, incoming data and calculation. Continue?')){
+            if (!bulkRefreshing && !confirm(MSG.confirm_refresh_code)){
                 return;
             } 
             var declarationDate = $('#addModal').find('#datetime').val();
@@ -2557,7 +2743,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 });
                 if (plantCode) {
                     getIncoming(plantCode, batchDrum, declarationDate, function(){
-                        $('#bitumenTable').find('input[id^="level"]').trigger('change');
+                        applyLfoIncoming();
+                        $('#bitumenTable').find('select[id^="level"]').trigger('change');
                         $('#lfoTable').find('input[id^="lfoLevel"]').trigger('change');
                         $('#dieselTable').find('input[id^="dieselLevel"]').trigger('change');
                         $('#addModal').find('#totalLfo').trigger('change');
@@ -2565,6 +2752,62 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     });
                 }
             }
+        });
+
+        $('#bulkFromDate, #bulkToDate').flatpickr({
+            dateFormat: "d-m-Y H:i",
+            enableTime: true,
+            time_24hr: true
+        });
+
+        $('#bulkRefreshBtn').on('click', function(){
+            $('#bulkFromDate').val($('#fromDateSearch').val());
+            $('#bulkToDate').val($('#toDateSearch').val());
+            $('#bulkPlant').val($('#plantSearch').val());
+            $('#bulkBatchDrum').val($('#batchDrumSearch').val() || '-');
+            $('#bulkProgress').text('');
+            $('#bulkRefreshModal').modal('show');
+        });
+
+        $('#startBulkRefresh').on('click', function(){
+            var fromDate = $('#bulkFromDate').val();
+            var toDate = $('#bulkToDate').val();
+
+            if (!fromDate || !toDate) {
+                $("#failBtn").attr('data-toast-text', MSG.select_from_to_date_code);
+                $("#failBtn").click();
+                return;
+            }
+            if (!confirm(MSG.confirm_bulk_refresh_code)) {
+                return;
+            }
+
+            $('#startBulkRefresh').prop('disabled', true);
+            $('#bulkProgress').text(MSG.loading_stock_takes_code);
+            // Same list query as the table; oldest first so each record's previous reading is already refreshed
+            $.post('php/filterBitumen.php', {
+                draw: 1,
+                start: 0,
+                length: 100000,
+                order: [{column: 0, dir: 'asc'}],
+                columns: [{data: 'declaration_datetime'}],
+                search: {value: ''},
+                fromDate: fromDate,
+                toDate: toDate,
+                plant: $('#bulkPlant').val() || '',
+                batchDrum: $('#bulkBatchDrum').val() || ''
+            }, function(data){
+                var obj = JSON.parse(data);
+                bulkQueue = obj.aaData || [];
+
+                if (bulkQueue.length === 0) {
+                    finishBulk('No stock take found in this range.', false);
+                    return;
+                }
+                bulkIndex = 0;
+                bulkRefreshing = true;
+                processNextBulk();
+            });
         });
 
         $('#uploadBom').on('click', function(){
@@ -2587,7 +2830,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
         $('#uploadModal').find('#previewButton').on('click', function() {
             var file = $('#fileInput')[0].files[0];
-            if (!file) { alert('Please select a file first.'); return; }
+            if (!file) { alert(MSG.select_file_first_code); return; }
             var reader = new FileReader();
             reader.onload = function(e) {
                 uploadWorkbook = XLSX.read(e.target.result, { type: 'array' });
@@ -2616,7 +2859,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
         $('#submitBom').on('click', function() {
             if (!uploadWorkbook || Object.keys(allSheetsData).length === 0) {
-                alert('Please upload and preview an Excel file first.');
+                alert(MSG.upload_preview_first_code);
                 return;
             }
             $('#spinnerLoading').show();
@@ -2662,11 +2905,117 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 },
                 error: function() {
                     $('#spinnerLoading').hide();
-                    alert('An error occurred while uploading.');
+                    alert(MSG.upload_error_code);
                 }
             });
         });
+
+        $('#submitCancel').on('click', function(){
+            var reason = $('#cancelReason').val().trim();
+
+            if (!reason) {
+                $('#cancelReason').addClass('is-invalid');
+                return;
+            }
+
+            $('#cancelReason').removeClass('is-invalid');
+            $('#spinnerLoading').show();
+
+            $.post('php/cancelBitumen.php', {id: $('#cancelId').val(), cancelReason: reason}, function(data){
+                var obj = {};
+                try {
+                    obj = JSON.parse(data);
+                } catch (e) {
+                    obj = {status: 'failed', message: 'Unexpected server response'};
+                }
+
+                $('#spinnerLoading').hide();
+
+                if (obj.status === 'success') {
+                    $('#cancelModal').modal('hide');
+                    $("#successBtn").attr('data-toast-text', obj.message);
+                    $("#successBtn").click();
+                    // table var is local to $(function), so look it up by selector
+                    $('#weightTable').DataTable().ajax.reload();
+                }
+                else {
+                    $("#failBtn").attr('data-toast-text', obj.message || MSG.failed_to_cancel_code);
+                    $("#failBtn").click();
+                }
+            }).fail(function(){
+                $('#spinnerLoading').hide();
+                $("#failBtn").attr('data-toast-text', MSG.failed_cancel_try_again_code);
+                $("#failBtn").click();
+            });
+        });
+
     });
+
+    // Runs callback once no ajax request is pending
+    function whenIdle(callback){
+        if ($.active === 0) {
+            callback();
+        }
+        else {
+            $(document).one('ajaxStop', callback);
+        }
+    }
+
+    function processNextBulk(){
+        if (bulkIndex >= bulkQueue.length) {
+            finishBulk(MSG.refreshed_stock_takes_code.replace('{n}', bulkQueue.length), true);
+            return;
+        }
+        var row = bulkQueue[bulkIndex];
+        $('#bulkProgress').text(MSG.refreshing_code + ' ' + (bulkIndex + 1) + ' / ' + bulkQueue.length + ' - ' + row.stock_take_no);
+
+        edit(row.id);
+        whenIdle(function(){
+            // Stop if the modal did not load this record, so the previous one is not saved again
+            if ($('#addModal').find('#bitumenId').val() !== String(row.id)) {
+                finishBulk(MSG.could_not_load_code.replace('{no}', row.stock_take_no), false);
+                return;
+            }
+            $('#refreshBtn').trigger('click');
+            whenIdle(function(){
+                saveBulkRecord(row);
+            });
+        });
+    }
+
+    function saveBulkRecord(row){
+        $.post('php/bitumen.php', $('#siteForm').serialize(), function(data){
+            var obj = JSON.parse(data);
+            if (obj.status === 'success') {
+                bulkIndex++;
+                processNextBulk();
+            }
+            else {
+                finishBulk(MSG.stopped_at_code.replace('{no}', row.stock_take_no) + ': ' + obj.message, false);
+            }
+        }).fail(function(){
+            finishBulk(MSG.stopped_at_code.replace('{no}', row.stock_take_no) + ': ' + MSG.save_failed_code, false);
+        });
+    }
+
+    function finishBulk(message, ok){
+        bulkRefreshing = false;
+        $('#startBulkRefresh').prop('disabled', false);
+        $('#spinnerLoading').hide();
+        $('#bulkProgress').text(message);
+        $('#weightTable').DataTable().ajax.reload();
+
+        if (ok) {
+            $('#bulkRefreshModal').modal('hide');
+            $("#successBtn").attr('data-toast-text', message);
+            $("#successBtn").click();
+        }
+        else {
+            $("#failBtn").attr('data-toast-text', message);
+            $("#failBtn").click();
+        }
+    }
+
 
     function renderSheet(sheetName) {
         if (!uploadWorkbook) return;
@@ -2675,7 +3024,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         $('#excelSheetData').val(JSON.stringify(allSheetsData));
         var rows = allSheetsData[sheetName];
         if (!rows || rows.length === 0) {
-            $('#previewTable').html('<p class="text-muted">No data in this sheet.</p>');
+            $('#previewTable').html('<p class="text-muted">' + MSG.no_data_sheet_code + '</p>');
             return;
         }
         var headers = Object.keys(rows[0]);
@@ -2711,12 +3060,13 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         return actualLevel;
     }
 
-    function calculateBitumenWeight(plantId, batchDrum, level, temp, callback){
+    function calculateBitumenWeight(plantId, batchDrum, level, temp, assetId, callback){
         $.post('php/calculateBitumen.php', {
             plantId: plantId,
             batchDrum: batchDrum,
             level: level,
-            temp: temp
+            temp: temp,
+            assetId: assetId
         }, function(data)
         {
             var obj = JSON.parse(data);
@@ -2822,6 +3172,74 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         }
     }
 
+    // Rebuild level options; keep a saved value even if no longer in setup
+    function fillLevelSelect($sel, value){
+        if (value === null || value === undefined || value === '' || !parseFloat(value)) {
+            value = '0.00';
+        }
+        else {
+            value = String(value);
+        }
+
+        $sel.empty().append($('<option>').val('0.00').text('0.00'));
+        var found = (value === '0.00');
+
+        bitumenLevels.forEach(function(level){
+            // 0.00 already on top
+            if (!parseFloat(level)) {
+                return;
+            }
+
+            if (parseFloat(level) === parseFloat(value)) {
+                value = level;
+                found = true;
+            }
+
+            $sel.append($('<option>').val(level).text(level));
+        });
+
+        if (!found) {
+            $sel.append($('<option>').val(value).text(value));
+        }
+
+        if (!$sel.hasClass('select2-hidden-accessible')) {
+            $sel.select2({ dropdownParent: $('#bitumenTable'), width: '100%' });
+        }
+        $sel.val(value).trigger('change.select2');
+
+        // Same custom styling as the other Select2 elements in addModal
+        $sel.next('.select2-container').find('.select2-selection--single').css({
+            'padding-top': '4px',
+            'padding-bottom': '4px',
+            'height': 'auto'
+        });
+        $sel.next('.select2-container').find('.select2-selection__arrow').css({
+            'padding-top': '33px',
+            'height': 'auto'
+        });
+    }
+
+    function loadBitumenLevels(plantId, batchDrum){
+        $.post('php/getCalculations.php', {plantId: plantId, batchDrum: batchDrum, type: 'BITULEVEL'}, function(data)
+        {
+            var obj = JSON.parse(data);
+            if(obj.status === 'success'){
+                bitumenLevels = (obj.message.values || [])
+                    .map(function(v){ return v.level; })
+                    .filter(function(l){ return l !== null && l !== ''; })
+                    .sort(function(a, b){ return parseFloat(a) - parseFloat(b); });
+            }else{
+                bitumenLevels = [];
+                $("#failBtn").attr('data-toast-text', obj.message );
+                $("#failBtn").click();
+            }
+
+            $('#bitumenTable').find('select[id^="level"]').each(function(){
+                fillLevelSelect($(this), $(this).val());
+            });
+        });
+    }
+
     function loadAssets(plant, batchDrum){
         $('#spinnerLoading').show();
         $.post('php/getPlantAssets.php', {plantId: plant, batchDrum: batchDrum}, function(data)
@@ -2856,6 +3274,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                             $('.add-pg-76').trigger('click', [asset]);
                         }
                     });
+                    applyLfoIncoming();
                 }else{
                     // Reset Bitumen Table
                     $('#bitumenTable').html('');
@@ -2889,6 +3308,29 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         });
     }
 
+    // Fill each LFO row's incoming from its supplier's purchases; a supplier's total goes to its first tank only
+    function applyLfoIncoming(){
+        var usedCodes = {};
+        var $selects = $('#lfoTable').find('select[id^="lfoSupplier"]');
+
+        $selects.each(function(){
+            var code = $(this).find('option:selected').data('code') || '';
+            var volume = 0;
+
+            if (code && !usedCodes[code] && lfoIncomingBySupplier[code]) {
+                volume = parseFloat(lfoIncomingBySupplier[code]) || 0;
+            }
+            if (code) {
+                usedCodes[code] = true;
+            }
+
+            $(this).closest('.details').find('input[id^="lfoIncomingVolume"]').val(volume.toFixed(2));
+        });
+
+        // Refresh header total and usage
+        $('#lfoTable').find('input[id^="lfoIncomingVolume"]').first().trigger('change');
+    }
+
     function getIncoming(plantCode, batchDrum, declarationDate, callback){
         if (declarationDate && plantCode && batchDrum){
             // load previous diesel reading
@@ -2897,9 +3339,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             {
                 var obj = JSON.parse(data);
                 if(obj.status === 'success'){
-                    var bitumenIncomingTooltipText = 'Total incoming weight: ' + parseFloat(obj.message.bitumenIncoming || 0).toFixed(2) + ' MT (pulled from supplier weight from purchase)';
-                    var lfoIncomingTooltipText = 'Total incoming weight: ' + parseFloat(obj.message.lfoIncoming || 0).toFixed(2) + ' L (pulled from supplier weight from purchase)';
-                    var dieselIncomingTooltipText = 'Total incoming weight: ' + parseFloat(obj.message.dieselIncoming || 0).toFixed(2) + ' L (pulled from supplier weight from purchase)';
+                    var bitumenIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.bitumenIncoming || 0).toFixed(2) + ' MT (' + MSG.pulled_from_purchase_code + ')';
+                    var lfoIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.lfoIncoming || 0).toFixed(2) + ' L (' + MSG.pulled_from_purchase_code + ')';
+                    var dieselIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.dieselIncoming || 0).toFixed(2) + ' L (' + MSG.pulled_from_purchase_code + ')';
                     
                     $('#bitumenIncomingTooltip').tooltip('dispose').attr('title', bitumenIncomingTooltipText).tooltip();
                     $('#lfoIncomingTooltip').tooltip('dispose').attr('title', lfoIncomingTooltipText).tooltip();
@@ -2908,6 +3350,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     // $('#addModal').find('#bitumenIncoming').val(parseFloat(obj.message.bitumenIncoming || 0).toFixed(2));
                     // $('#addModal').find('#dieselIncoming').val(parseFloat(obj.message.dieselIncoming || 0).toFixed(2));
                     // $('#addModal').find('#lfoIncoming').val(parseFloat(obj.message.lfoIncoming || 0).toFixed(2));
+                    lfoIncomingBySupplier = obj.message.lfoIncomingBySupplier || {};
                     if (typeof callback === 'function') callback();
                 }
                 else if(obj.status === 'failed'){
@@ -2935,7 +3378,12 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 $('#addModal').find('#plant').val(obj.message.plant_id).select2('destroy').select2();
                 $('#addModal').find('#plantCode').val(obj.message.plant_code);
                 $('#addModal').find('#batchDrum').val(obj.message.batch_drum).select2('destroy').select2();
-                $('#addModal').find('#datetime').val(formatDate4(new Date(obj.message.declaration_datetime)));
+                $('#addModal').find('#remarks').val(obj.message.remarks || '');
+                $('#addModal').find('#stockTakeNo').val(obj.message.stock_take_no || '');
+                var declarationDt = new Date(obj.message.declaration_datetime);
+                $('#declarationDate')[0]._flatpickr.setDate(declarationDt);
+                $('#declarationTime')[0]._flatpickr.setDate(declarationDt);
+                $('#addModal').find('#datetime').val(formatDate4(declarationDt));
 
                 if (obj.message.plant_code) {
                     getIncoming(obj.message.plant_code, obj.message.batch_drum, formatDate4(new Date(obj.message.declaration_datetime)), function(){
@@ -2964,7 +3412,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         $("#bitumenTable").find('#name:last').attr('name', 'name['+bitumenCount+']').attr("id", "name" + bitumenCount).css("text-align", "center").val(item.name || '');
                         $("#bitumenTable").find('#bitumenStatus:last').attr('name', 'bitumenStatus['+bitumenCount+']').attr("id", "bitumenStatus" + bitumenCount).val(item.bitumenStatus || '');
                         $("#bitumenTable").find('#temp:last').attr('name', 'temp['+bitumenCount+']').attr("id", "temp" + bitumenCount).css("text-align", "center").val(item.temperature);
-                        $("#bitumenTable").find('#level:last').attr('name', 'level['+bitumenCount+']').attr("id", "level" + bitumenCount).css("text-align", "center").val(item.level);
+                        fillLevelSelect($("#bitumenTable").find('#level:last').attr('name', 'level['+bitumenCount+']').attr("id", "level" + bitumenCount).css("text-align", "center"), item.level);
                         $("#bitumenTable").find('#actualLevel:last').attr('name', 'actualLevel['+bitumenCount+']').attr("id", "actualLevel" + bitumenCount).css("text-align", "center").val(item.actualLevel || '0.00');
                         $("#bitumenTable").find('#sixtyseventy:last').attr('name', 'sixtyseventy['+bitumenCount+']').attr("id", "sixtyseventy" + bitumenCount).css("text-align", "center").val(item.sixtyseventy);
 
@@ -2977,6 +3425,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         bitumenCount++;
                     }
                 }
+                loadBitumenLevels(obj.message.plant_id, obj.message.batch_drum);
                 $('#addModal').find('#bitumenIncoming').val(obj.message.bitumenIncoming);
                 $('#addModal').find('#totalSixtySeventy').val(obj.message.totalSixtySeventy);
                 // $('#addModal').find('#totalTemp').val(obj.message.totalTemp);
@@ -3061,9 +3510,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
 
                         // Initialize all Select2 elements in the modal
-                        $('#addModal .select2').select2({
+                        $('#addModal select.select2').select2({
                             allowClear: true,
-                            placeholder: "Please Select",
+                            placeholder: MSG.please_select_code,
                             dropdownParent: $('#addModal') // Ensures dropdown is not cut off
                         });
 
@@ -3231,9 +3680,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 $('#addModal').find('#limeQty').val(obj.message.limeQty);
 
                 // Initialize all Select2 elements in the modal
-                $('#addModal .select2').select2({
+                $('#addModal select.select2').select2({
                     allowClear: true,
-                    placeholder: "Please Select",
+                    placeholder: MSG.please_select_code,
                     dropdownParent: $('#addModal') // Ensures dropdown is not cut off
                 });
 
@@ -3249,7 +3698,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     'height': 'auto'
                 });
 
-                $('#addModal').modal('show');
+                if (!bulkRefreshing) {
+                    $('#addModal').modal('show');
+                }
             
                 $('#siteForm').validate({
                     errorElement: 'span',
@@ -3280,27 +3731,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
     }
 
     function deactivate(id){
-        $('#spinnerLoading').show();
-        $.post('php/deleteWeight.php', {userID: id}, function(data){
-            var obj = JSON.parse(data);
-            
-            if(obj.status === 'success'){
-                table.ajax.reload();
-                $('#spinnerLoading').hide();
-                $("#successBtn").attr('data-toast-text', obj.message);
-                $("#successBtn").click();
-            }
-            else if(obj.status === 'failed'){
-                $('#spinnerLoading').hide();
-                $("#failBtn").attr('data-toast-text', obj.message );
-                $("#failBtn").click();
-            }
-            else{
-                $('#spinnerLoading').hide();
-                $("#failBtn").attr('data-toast-text', obj.message );
-                $("#failBtn").click();
-            }
-        });
+        $('#cancelModal').find('#cancelId').val(id);
+        $('#cancelModal').find('#cancelReason').val('').removeClass('is-invalid');
+        $('#cancelModal').modal('show');
     }
 
     function printDeclaration(id) {

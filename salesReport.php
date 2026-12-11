@@ -949,8 +949,7 @@ else{
 
     function deactivate(id){
         $('#spinnerLoading').show();
-        $.post('php/deleteWeight.php', {userID: id}, function(data){
-            var obj = JSON.parse(data);
+        $.post('php/modules/Weight/index.php', {action: 'cancel', userID: id}, function(obj){
             
             if(obj.status === 'success'){
                 table.ajax.reload();
