@@ -303,6 +303,70 @@ else{
                             </div><!-- /.modal-content -->
                         </div><!-- /.modal-dialog -->
                     </div><!-- /.modal -->
+
+                    <div class="modal fade" id="updateSoModal" tabindex="-1" role="dialog" aria-labelledby="updateSoTitle" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-scrollable modal-xl">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="updateSoTitle"></h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <h6 class="fw-bold">Weighing Records</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered nowrap align-middle" style="width:100%">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th><input type="checkbox" id="updateSoAll" aria-label="Select all tickets"></th>
+                                                    <th>Transaction ID</th>
+                                                    <th>DO No.</th>
+                                                    <th>Vehicle</th>
+                                                    <th>Outgoing Date</th>
+                                                    <th>Nett Weight</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="updateSoTickets"></tbody>
+                                        </table>
+                                    </div>
+                                    <h6 class="fw-bold">New Sales Order</h6>
+                                    <label for="updateSoLine" class="form-label">SO No</label>
+                                    <select id="updateSoLine" class="form-select" style="width:100%"></select>
+                                    <div class="row mt-2">
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updateSoCustomer" class="form-label">Customer</label>
+                                            <input type="text" class="form-control" id="updateSoCustomer" readonly>
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updateSoProduct" class="form-label">Product</label>
+                                            <input type="text" class="form-control" id="updateSoProduct" readonly>
+                                        </div>
+                                        <div class="col-md-1 mb-2">
+                                            <label for="updateSoPlant" class="form-label">Plant</label>
+                                            <input type="text" class="form-control" id="updateSoPlant" readonly>
+                                        </div>
+                                        <div class="col-md-2 mb-2">
+                                            <label for="updateSoBalance" class="form-label">Balance (MT)</label>
+                                            <input type="text" class="form-control" id="updateSoBalance" readonly>
+                                        </div>
+                                        <div class="col-md-1 mb-2">
+                                            <label for="updateSoStatus" class="form-label">Status</label>
+                                            <input type="text" class="form-control" id="updateSoStatus" readonly>
+                                        </div>
+                                    </div>
+                                    <div id="updateSoPreview" class="mt-3"></div>
+                                </div>
+                                <div class="modal-footer">
+                                    <div class="form-check me-auto d-none" id="updateSoAcceptBox">
+                                        <input type="checkbox" class="form-check-input" id="updateSoAccept">
+                                        <label class="form-check-label" for="updateSoAccept">I accept the customer / product changes above</label>
+                                    </div>
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                                    <button type="button" class="btn btn-warning" id="updateSoCheck">Check</button>
+                                    <button type="button" class="btn btn-primary" id="updateSoApply" disabled>Apply</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <!-- container-fluid -->
             </div>
@@ -766,24 +830,38 @@ else{
                     class: 'action-button',
                     orderable: false,
                     render: function ( data, type, row ) {
-                        if (isSADMIN || (permissions['Accounting'] && permissions['Accounting']['Delivery Order (DO)'] && permissions['Accounting']['Delivery Order (DO)'].includes('post_to_sql'))) {
-                            return `
-                                <div class="dropdown d-inline-block">
-                                    <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        <i class="ri-more-fill align-middle"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li>
-                                            <a class="dropdown-item post-item-btn" id="post${data}" onclick="post(${data})">
-                                                <i class="mdi-post align-bottom me-2 text-muted"></i> Post
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            `;
+                        var doPerms = (permissions['Accounting'] && permissions['Accounting']['Delivery Order (DO)']) || [];
+                        var items = '';
+
+                        if (isSADMIN || doPerms.includes('post_to_sql')) {
+                            items += `
+                                <li>
+                                    <a class="dropdown-item post-item-btn" id="post${data}" onclick="post(${data})">
+                                        <i class="mdi-post align-bottom me-2 text-muted"></i> Post
+                                    </a>
+                                </li>`;
+                        }
+                        if (isSADMIN || doPerms.includes('mass_update_sopo')) {
+                            items += `
+                                <li>
+                                    <a class="dropdown-item" onclick="updateSo(${data})">
+                                        <i class="ri-edit-2-line align-bottom me-2 text-muted"></i> Update SO
+                                    </a>
+                                </li>`;
                         }
 
-                        return '';
+                        if (items === '') {
+                            return '';
+                        }
+
+                        return `
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="ri-more-fill align-middle"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                            </div>
+                        `;
                     }
                 }
             ],
@@ -948,6 +1026,212 @@ else{
                     option.prop('disabled', false);
                 }
             });
+        });
+    }
+
+    function escapeText(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
+    }
+
+    function updateSoIds() {
+        return $('#updateSoTickets input:checked').map(function () {
+            return $(this).val();
+        }).get();
+    }
+
+    function showUpdateSoLine() {
+        var line = $('#updateSoLine option:selected').data('line');
+        var balance = '';
+        if (line) {
+            balance = (parseFloat(line.balance || 0) / 1000).toFixed(2);
+        }
+        else {
+            line = {};
+        }
+        $('#updateSoCustomer').val(line.customer_name || '');
+        $('#updateSoProduct').val(line.product_name || '');
+        $('#updateSoPlant').val(line.plant_code || '');
+        $('#updateSoBalance').val(balance);
+        $('#updateSoStatus').val(line.status || '');
+    }
+
+    // Any change to the tickets or the order makes the preview stale
+    function resetUpdateSoPreview() {
+        $('#updateSoPreview').empty();
+        $('#updateSoAcceptBox').addClass('d-none');
+        $('#updateSoAccept').prop('checked', false);
+        $('#updateSoApply').prop('disabled', true).text('Apply');
+    }
+
+    function loadUpdateSoLines() {
+        resetUpdateSoPreview();
+        var ids = $('#updateSoTickets input').map(function () {
+            return $(this).val();
+        }).get();
+        var select = $('#updateSoLine');
+        var current = select.val();
+        select.html('<option value="">-</option>');
+        showUpdateSoLine();
+
+        if (ids.length === 0) {
+            return;
+        }
+
+        $.post('php/modules/Weight/index.php', { action: 'orderLines', ids: ids }, function (obj) {
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+            select.html('<option value="">-</option>');
+            obj.message.forEach(function (line) {
+                // Product stays in the label: one SO number can have several product lines
+                select.append($('<option>').val(line.id).text(`${line.order_no} - ${line.product_name}`).data('line', line));
+            });
+            select.val(current || '').trigger('change.select2');
+            showUpdateSoLine();
+        }).fail(function (xhr) {
+            alert("Could not load sales orders: " + xhr.responseText.substring(0, 300));
+        });
+    }
+
+    function sendUpdateSo(mode) {
+        var ids = updateSoIds();
+        var lineId = $('#updateSoLine').val();
+
+        if (ids.length === 0 || !lineId) {
+            alert("Tick at least one ticket and choose a sales order");
+            return;
+        }
+
+        $('#spinnerLoading').show();
+        $('#updateSoApply').prop('disabled', true);
+        $.post('php/modules/Weight/index.php', { action: 'moveOrder', mode: mode, ids: ids, lineId: lineId }, function (obj) {
+            $('#spinnerLoading').hide();
+
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+
+            showUpdateSoResult(obj, mode);
+
+            if (mode === 'apply') {
+                var line = $('#updateSoLine option:selected').data('line');
+                if (line) {
+                    line.balance = obj.balanceAfter;
+                    showUpdateSoLine();
+                }
+                alert(`${obj.moved} moved to ${obj.orderNo}, ${obj.failed} failed`);
+                $('#weightTable').DataTable().ajax.reload(null, false);
+            }
+        }).fail(function () {
+            $('#spinnerLoading').hide();
+            alert("Something went wrong");
+        });
+    }
+
+    function showUpdateSoResult(obj, mode) {
+        var colours = { ok: 'table-success', change: 'table-warning', fail: 'table-danger' };
+        var changed = 0;
+        var rows = '';
+
+        obj.results.forEach(function (r) {
+            var note = 'OK';
+            if (r.result === 'fail') {
+                note = escapeText(r.reason);
+            }
+            else if (r.result === 'change') {
+                changed++;
+                note = r.changes.map(escapeText).join('<br>');
+            }
+            rows += `<tr class="${colours[r.result]}"><td>${escapeText(r.ticket)}</td><td>${(r.weight / 1000).toFixed(2)} MT</td><td>${note}</td></tr>`;
+        });
+
+        var title = 'Preview (nothing saved yet)';
+        if (mode === 'apply') {
+            title = 'Result';
+        }
+
+        $('#updateSoPreview').html(`
+            <h6>${title}: balance ${(obj.balanceBefore / 1000).toFixed(2)} MT &rarr; ${(obj.balanceAfter / 1000).toFixed(2)} MT</h6>
+            <table class="table table-bordered align-middle">
+                <thead><tr><th>Transaction ID</th><th>Nett Weight</th><th>Note</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+        `);
+
+        $('#updateSoAccept').prop('checked', false);
+        if (mode === 'preview') {
+            $('#updateSoAcceptBox').toggleClass('d-none', changed === 0);
+            $('#updateSoApply').text(`Apply ${obj.moved} ticket(s)`).prop('disabled', obj.moved === 0 || changed > 0);
+        }
+        else {
+            $('#updateSoAcceptBox').addClass('d-none');
+            $('#updateSoApply').text('Apply').prop('disabled', true);
+            // Moved tickets have left this group, so take them out of the list
+            obj.results.forEach(function (r) {
+                if (r.result !== 'fail') {
+                    $(`#updateSoTickets input[value="${r.id}"]`).closest('tr').remove();
+                }
+            });
+        }
+    }
+
+    function updateSo(id) {
+        var fromDateI = $('#fromDateSearch').val();
+        var toDateI = $('#toDateSearch').val();
+
+        $.post('php/getWeight.php', { userID: id, fromDate: fromDateI, toDate: toDateI, format: 'EXPANDABLE', acctType: 'DO' }, function (data) {
+            var obj = JSON.parse(data);
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+
+            var rows = '';
+            obj.message.weights.forEach(function (w) {
+                var posted = w.synced === 'Y';
+                rows += `
+                    <tr>
+                        <td><input type="checkbox" value="${w.id}" ${posted ? 'disabled' : ''} aria-label="Select ticket"></td>
+                        <td>${escapeText(w.transaction_id)}${posted ? ' <span class="badge bg-secondary">Posted</span>' : ''}</td>
+                        <td>${escapeText(w.delivery_no)}</td>
+                        <td>${escapeText(w.lorry_plate_no1)}</td>
+                        <td>${escapeText(w.tare_weight1_date)}</td>
+                        <td>${(parseFloat(w.nett_weight1) / 1000).toFixed(2)} MT</td>
+                    </tr>`;
+            });
+
+            $('#updateSoTitle').text('Update SO: ' + obj.message.purchase_order);
+            $('#updateSoTickets').html(rows);
+            $('#updateSoAll').prop('checked', false);
+            $('#updateSoLine').val('');
+
+            if (!$('#updateSoLine').hasClass('select2-hidden-accessible')) {
+                $('#updateSoLine').select2({ dropdownParent: $('#updateSoModal'), width: '100%' });
+            }
+            loadUpdateSoLines();
+
+            $('#updateSoAll').off('change').on('change', function () {
+                $('#updateSoTickets input:not(:disabled)').prop('checked', this.checked);
+                loadUpdateSoLines();
+            });
+            $('#updateSoTickets').off('change').on('change', 'input', loadUpdateSoLines);
+            $('#updateSoLine').off('change.preview').on('change.preview', function () {
+                resetUpdateSoPreview();
+                showUpdateSoLine();
+            });
+            $('#updateSoCheck').off('click').on('click', function () {
+                sendUpdateSo('preview');
+            });
+            $('#updateSoApply').off('click').on('click', function () {
+                sendUpdateSo('apply');
+            });
+            $('#updateSoAccept').off('change').on('change', function () {
+                $('#updateSoApply').prop('disabled', !this.checked);
+            });
+
+            $('#updateSoModal').modal('show');
         });
     }
 

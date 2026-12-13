@@ -317,7 +317,8 @@ if(isset($_POST['userID'])){
                                         'transporter'      => $row['transporter'],
                                         'destination_code' => $row['destination_code'],
                                         'destination'      => $row['destination'],
-                                        'unit_price'       => $row['unit_price'] ?? '0.00'
+                                        'unit_price'       => $row['unit_price'] ?? '0.00',
+                                        'synced'           => $row['synced']
                                     );
                             
                                     $totalDeliverAmt += $row['nett_weight1'];

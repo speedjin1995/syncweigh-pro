@@ -16,6 +16,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  *   lists      POST         Code/name lists for the import preview dropdowns
  *   import     POST JSON    {plantCode, batchDrum, rows}; saves each row in its own transaction
  *   cancel     POST         id, cancelId, cancelReason; cancels a weighing, takes stock back, recalculates SO/PO balance
+ *   orderLines POST ids[]   Sales order lines the ticked tickets can move to
+ *   moveOrder  POST         ids[], lineId, mode=preview|apply; mass update SO
  */
 class WeightController
 {
@@ -54,6 +56,12 @@ class WeightController
                     break;
                 case 'cancel':
                     $this->cancel();
+                    break;
+                case 'orderLines':
+                    $this->orderLines();
+                    break;
+                case 'moveOrder':
+                    $this->moveOrder();
                     break;
                 default:
                     $this->jsonResponse(['status' => 'failed', 'message' => 'Invalid action']);
@@ -198,7 +206,60 @@ class WeightController
         $this->jsonResponse($result);
     }
 
+    private function orderLines()
+    {
+        $this->massUpdateIds();
+        $lines = $this->transfer->salesLines(hasModulePermission(self::MODULE, 'Sales', ['bypass_closed_order']));
+        $this->jsonResponse(['status' => 'success', 'message' => $lines]);
+    }
+
+    private function moveOrder()
+    {
+        $ids = $this->massUpdateIds();
+        $lineId = intval($_POST['lineId'] ?? 0);
+        $mode = $_POST['mode'] ?? '';
+        if ($lineId <= 0 || ($mode !== 'preview' && $mode !== 'apply')) {
+            $this->jsonResponse(['status' => 'failed', 'message' => 'Please choose a sales order']);
+        }
+
+        $allowedPlants = null;
+        if (!hasModulePermission('Accounting', 'Delivery Order (DO)', ['view_all_plants'])) {
+            $allowedPlants = (array) ($_SESSION['plant'] ?? []);
+        }
+
+        $this->jsonResponse($this->transfer->moveToSalesOrder(
+            $ids,
+            $lineId,
+            $mode === 'preview',
+            $allowedPlants,
+            hasModulePermission(self::MODULE, 'Sales', ['bypass_closed_order']),
+            $_SESSION['username'],
+            $_SESSION['id']
+        ));
+    }
+
     /* ---------------- Helpers ---------------- */
+
+    // Permission check plus the ticked ids, shared by the two mass update actions
+    private function massUpdateIds()
+    {
+        if (!hasModulePermission('Accounting', 'Delivery Order (DO)', ['mass_update_sopo'])) {
+            $this->jsonResponse(['status' => 'failed', 'message' => 'You do not have permission to mass update sales orders']);
+        }
+
+        $ids = [];
+        if (isset($_POST['ids']) && is_array($_POST['ids'])) {
+            foreach ($_POST['ids'] as $rawId) {
+                if (intval($rawId) > 0) {
+                    $ids[] = intval($rawId);
+                }
+            }
+        }
+        if (count($ids) == 0) {
+            $this->jsonResponse(['status' => 'failed', 'message' => 'Please tick at least one record']);
+        }
+        return $ids;
+    }
 
     private function plantName($plantCode)
     {

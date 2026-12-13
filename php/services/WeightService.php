@@ -581,6 +581,176 @@ class WeightService
         return ['status' => 'success', 'message' => 'Deleted'];
     }
 
+    /**
+     * Sales order lines tickets can move to; any plant, like the weighing screen.
+     */
+    public function salesLines($includeClosed)
+    {
+        $sql = "SELECT id, order_no, plant_code, customer_name, product_name, balance, status FROM Sales_Order WHERE deleted='0'";
+        if (!$includeClosed) {
+            $sql .= " AND status='Open'";
+        }
+        $sql .= " ORDER BY order_no";
+
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->execute();
+        $lines = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $lines;
+    }
+
+    /**
+     * Moves complete Sales tickets to one SO line, oldest first. Tickets that fail a check are skipped;
+     * a database error undoes the whole batch. $dryRun runs the same checks and rolls back (stock untouched).
+     * $allowedPlants = null means every plant.
+     */
+    public function moveToSalesOrder(array $ids, $lineId, $dryRun, $allowedPlants, $canBypassClosed, $username, $userId)
+    {
+        $db = $this->db;
+        $inventory = new InventoryService($db, $userId);
+        $db->begin_transaction();
+
+        try {
+            $lineStmt = $db->prepare("SELECT * FROM Sales_Order WHERE id=? AND deleted='0' FOR UPDATE");
+            if (!$lineStmt) {
+                throw new Exception($db->error);
+            }
+            $lineStmt->bind_param('i', $lineId);
+            $lineStmt->execute();
+            $line = $lineStmt->get_result()->fetch_assoc();
+            $lineStmt->close();
+            if (!$line) {
+                throw new Exception('Sales order not found');
+            }
+
+            $customer = $this->findOne("SELECT name FROM Customer WHERE customer_code=? AND status='0' LIMIT 1", $line['customer_code']);
+            $product = $this->findOne("SELECT id, name, description FROM Product WHERE product_code=? AND status='0' LIMIT 1", $line['product_code']);
+            if (!$customer || !$product) {
+                throw new Exception('The customer or product of this sales order is not active');
+            }
+
+            $orderNo = $line['order_no'];
+            $orderQuantity = (float) $line['order_quantity'];
+            $rate = $this->kgRate('Sales', $product['id']);
+            $isClosed = ($line['status'] == 'Close' || $line['status'] == 'Closed');
+            $balanceBefore = $orderQuantity - $this->usedWeight('Sales', $orderNo, $line['product_code'], $product['name']);
+            $balance = $balanceBefore;
+
+            // Lock and read every ticket first so they can be processed oldest first
+            $tickets = [];
+            foreach (array_unique($ids) as $id) {
+                $ticket = $inventory->lockWeight($id);
+                if ($ticket) {
+                    $tickets[] = $ticket;
+                }
+            }
+            usort($tickets, function ($a, $b) {
+                return [$a['transaction_date'], (int) $a['id']] <=> [$b['transaction_date'], (int) $b['id']];
+            });
+
+            $results = [];
+            $moved = 0;
+            foreach ($tickets as $old) {
+                $weight = (float) $old['nett_weight1'];
+                $sameUsage = $old['purchase_order'] === $orderNo && $old['product_code'] === $line['product_code'] && $old['product_name'] === $product['name'];
+                if ($sameUsage) {
+                    $extra = 0;
+                }
+                else {
+                    $extra = $weight;
+                }
+
+                $reason = '';
+                if ($old['transaction_status'] !== 'Sales' || $old['status'] != '0' || $old['is_complete'] !== 'Y' || $old['is_cancel'] === 'Y') {
+                    $reason = 'Not a completed sales ticket';
+                }
+                else if ($allowedPlants !== null && !in_array($old['plant_code'], $allowedPlants)) {
+                    $reason = 'No access to this plant';
+                }
+                else if ($old['synced'] === 'Y') {
+                    $reason = 'Already posted';
+                }
+                else if ($sameUsage && $old['customer_code'] === $line['customer_code']) {
+                    $reason = 'Already on this sales order';
+                }
+                else if ($isClosed && !$canBypassClosed) {
+                    $reason = 'Sales order is closed';
+                }
+                else if ($balance - $extra < 0) {
+                    $reason = 'Over order quantity (balance left ' . round($balance / 1000, 2) . ' MT)';
+                }
+
+                $changes = [];
+                if ($old['customer_code'] !== $line['customer_code']) {
+                    $changes[] = 'Customer: ' . $old['customer_name'] . ' -> ' . $customer['name'];
+                }
+                if ($old['product_code'] !== $line['product_code']) {
+                    $changes[] = 'Product: ' . $old['product_name'] . ' -> ' . $product['name'];
+                }
+
+                $result = ['id' => $old['id'], 'ticket' => $old['transaction_id'], 'weight' => $weight, 'result' => 'fail', 'reason' => $reason, 'changes' => $changes];
+                if ($reason !== '') {
+                    $results[] = $result;
+                    continue;
+                }
+
+                $balance -= $extra;
+                if (!$dryRun) {
+                    $inventory->applyWeighing($old, -1);
+                }
+
+                $description = $old['product_description'];
+                if ($old['product_code'] !== $line['product_code']) {
+                    $description = $product['description'];
+                }
+                $orderWeightUom = $orderQuantity * $rate;
+                $update = $db->prepare("UPDATE Weight SET purchase_order=?, customer_code=?, customer_name=?, product_code=?, product_name=?, product_description=?, order_weight=?, order_weight_uom=?, balance=?, is_edit='Y', edit_reason='Mass update SO', modified_by=? WHERE id=?");
+                if (!$update) {
+                    throw new Exception($db->error);
+                }
+                $update->bind_param('ssssssssssi', $orderNo, $line['customer_code'], $customer['name'], $line['product_code'], $product['name'], $description,
+                    $line['order_quantity'], $orderWeightUom, $balance, $username, $old['id']);
+                if (!$update->execute()) {
+                    throw new Exception($update->error);
+                }
+                $update->close();
+
+                if (!$dryRun) {
+                    $inventory->applyWeighing($inventory->lockWeight($old['id']), 1);
+                }
+                $this->saveOrderBalance('Sales', $orderNo, $line['product_code'], $line['customer_code'], $balance, $rate);
+                // Gives the old order its weight back; does nothing for "Pending SO verification"
+                $this->recalcOrderBalance($old);
+
+                if (count($changes) > 0) {
+                    $result['result'] = 'change';
+                }
+                else {
+                    $result['result'] = 'ok';
+                }
+                $results[] = $result;
+                $moved++;
+            }
+
+            if ($dryRun) {
+                $db->rollback();
+            }
+            else if (!$db->commit()) {
+                throw new Exception($db->error);
+            }
+        }
+        catch (Throwable $e) {
+            $db->rollback();
+            return ['status' => 'failed', 'message' => $e->getMessage()];
+        }
+
+        return ['status' => 'success', 'orderNo' => $orderNo, 'results' => $results, 'moved' => $moved, 'failed' => count($results) - $moved,
+            'balanceBefore' => $balanceBefore, 'balanceAfter' => $balance];
+    }
+
     /* ---------------- Private ---------------- */
 
     // "CODE - Name"; the import keeps only the code part
