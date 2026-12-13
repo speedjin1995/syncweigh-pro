@@ -255,6 +255,11 @@ if(isset($_POST['userID'])){
                         $message['product_code'] = $row['product_code'] ?? '';
                         $message['product_name'] = $row['product_name'] ?? '';
                         $message['batch_drum'] = $row['batch_drum'] ?? '';
+                        // Update PO popup pre-selects these filters
+                        $message['supplier_code'] = $row['supplier_code'] ?? '';
+                        $message['supplier_name'] = $row['supplier_name'] ?? '';
+                        $message['raw_mat_code'] = $row['raw_mat_code'] ?? '';
+                        $message['raw_mat_name'] = $row['raw_mat_name'] ?? '';
                         $message['lorry_plate_no1'] = $row['lorry_plate_no1'] ?? '';
                         $message['transaction_id'] = $row['transaction_id'] ?? '';
                         $message['transaction_status'] = $row['transaction_status'] ?? '';
@@ -382,7 +387,9 @@ if(isset($_POST['userID'])){
                                     'transporter' => $row['transporter'],
                                     'destination_code' => $row['destination_code'],
                                     'destination' => $row['destination'],
-                                    'unit_price' => $row['unit_price'] ?? '0.00'     
+                                    'unit_price' => $row['unit_price'] ?? '0.00',
+                                    'supplier_weight' => $row['supplier_weight'],
+                                    'synced' => $row['synced']
                                 );
                             }
                             $gr_stmt->close();

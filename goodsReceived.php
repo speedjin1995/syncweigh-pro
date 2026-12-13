@@ -268,7 +268,7 @@ else{
                                                                     <th>Purchase Order</th>
                                                                     <th>Received Date</th>
                                                                     <th>Total Received <br> Amount (KG)</th>
-                                                                    <!-- <th>Action</th> -->
+                                                                    <th>Action</th>
                                                                 </tr>
                                                             </thead>
                                                         </table>
@@ -284,6 +284,79 @@ else{
 
                     <!-- /.modal-dialog -->
                     <?php include 'component/WeighingModal/modal.php'; ?>
+
+                    <div class="modal fade" id="updatePoModal" tabindex="-1" role="dialog" aria-labelledby="updatePoTitle" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-scrollable modal-xl">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="updatePoTitle"></h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <h6 class="fw-bold">Weighing Records</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered nowrap align-middle" style="width:100%">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th><input type="checkbox" id="updatePoAll" aria-label="Select all tickets"></th>
+                                                    <th>Transaction ID</th>
+                                                    <th>DO No.</th>
+                                                    <th>Vehicle</th>
+                                                    <th>Outgoing Date</th>
+                                                    <th>Nett Weight</th>
+                                                    <th>Supplier Weight</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="updatePoTickets"></tbody>
+                                        </table>
+                                    </div>
+                                    <h6 class="fw-bold mt-3">New Purchase Order</h6>
+                                    <div class="row">
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updatePoSupplier" class="form-label">Supplier</label>
+                                            <select id="updatePoSupplier" class="form-select update-po-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updatePoPlant" class="form-label">Plant</label>
+                                            <select id="updatePoPlant" class="form-select update-po-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updatePoRawMat" class="form-label">Raw Material</label>
+                                            <select id="updatePoRawMat" class="form-select update-po-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updatePoBatchDrum" class="form-label">Batch/Drum</label>
+                                            <select id="updatePoBatchDrum" class="form-select update-po-filter" style="width:100%"></select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updatePoLine" class="form-label">PO No</label>
+                                            <select id="updatePoLine" class="form-select" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updatePoBalance" class="form-label">Balance (MT)</label>
+                                            <input type="text" class="form-control bg-light" id="updatePoBalance" readonly>
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updatePoStatus" class="form-label">Status</label>
+                                            <input type="text" class="form-control bg-light" id="updatePoStatus" readonly>
+                                        </div>
+                                    </div>
+                                    <div id="updatePoPreview" class="mt-3"></div>
+                                </div>
+                                <div class="modal-footer">
+                                    <div class="form-check me-auto d-none" id="updatePoAcceptBox">
+                                        <input type="checkbox" class="form-check-input" id="updatePoAccept">
+                                        <label class="form-check-label" for="updatePoAccept">I accept the supplier / raw material changes above</label>
+                                    </div>
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                                    <button type="button" class="btn btn-warning" id="updatePoCheck">Check</button>
+                                    <button type="button" class="btn btn-primary" id="updatePoApply" disabled>Apply</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <!-- container-fluid -->
             </div>
@@ -743,6 +816,32 @@ else{
                 { data: 'purchase_order' },
                 { data: 'tare_weight1_date' },
                 { data: 'po_supply_weight' },
+                {
+                    data: 'id',
+                    responsivePriority: 1,
+                    class: 'action-button',
+                    orderable: false,
+                    render: function ( data, type, row ) {
+                        var grPerms = (permissions['Accounting'] && permissions['Accounting']['Goods Received (GR)']) || [];
+                        if (!isSADMIN && !grPerms.includes('mass_update_po')) {
+                            return '';
+                        }
+
+                        return `
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="ri-more-fill align-middle"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <a class="dropdown-item" onclick="updatePo(${data})">
+                                            <i class="ri-edit-2-line align-bottom me-2 text-muted"></i> Update PO
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>`;
+                    }
+                },
                 // { 
                 //     data: 'id',
                 //     class: 'action-button',
@@ -841,6 +940,328 @@ else{
         `;
         
         return returnString;
+    }
+
+    function escapeText(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
+    }
+
+    function updatePoIds() {
+        return $('#updatePoTickets input:checked').map(function () {
+            return $(this).val();
+        }).get();
+    }
+
+    function showUpdatePoLine() {
+        var line = $('#updatePoLine option:selected').data('line');
+        var balance = '';
+        if (line) {
+            balance = (parseFloat(line.balance || 0) / 1000).toFixed(2);
+        }
+        else {
+            line = {};
+        }
+        $('#updatePoBalance').val(balance);
+        $('#updatePoStatus').val(line.status || '');
+    }
+
+    // Any change to the tickets or the order makes the preview stale
+    function resetUpdatePoPreview() {
+        $('#updatePoPreview').empty();
+        $('#updatePoAcceptBox').addClass('d-none');
+        $('#updatePoAccept').prop('checked', false);
+        $('#updatePoApply').prop('disabled', true).text('Apply');
+    }
+
+    var updatePoLines = [];
+    var updatePoDefaults = null; // the clicked GR row's supplier/plant/raw material, used once when the popup opens
+
+    // Fill one filter with the distinct values in the PO list; keeps the wanted value even if no PO has it
+    function fillUpdatePoFilter(select, codeKey, nameKey, wanted) {
+        var seen = {};
+        var items = [];
+        updatePoLines.forEach(function (line) {
+            var code = line[codeKey] || '';
+            if (code !== '' && !seen[code]) {
+                seen[code] = true;
+                items.push({ code: code, name: line[nameKey] || '' });
+            }
+        });
+        if (wanted.code && !seen[wanted.code]) {
+            items.push({ code: wanted.code, name: wanted.name || '' });
+        }
+        items.sort(function (a, b) {
+            return a.code.localeCompare(b.code);
+        });
+
+        select.html('<option value="">All</option>');
+        items.forEach(function (item) {
+            var text = item.code;
+            if (item.name !== '' && item.name !== item.code) {
+                text = item.code + ' - ' + item.name;
+            }
+            select.append($('<option>').val(item.code).text(text));
+        });
+        select.val(wanted.code || '').trigger('change.select2');
+    }
+
+    // PO No lists only lines matching the Supplier / Plant / Raw Material / Batch/Drum filters
+    function fillUpdatePoLineOptions() {
+        var select = $('#updatePoLine');
+        var current = select.val();
+        var supplier = $('#updatePoSupplier').val();
+        var plant = $('#updatePoPlant').val();
+        var rawMat = $('#updatePoRawMat').val();
+        var batchDrum = $('#updatePoBatchDrum').val();
+
+        var matches = updatePoLines.filter(function (line) {
+            if (supplier && line.supplier_code !== supplier) {
+                return false;
+            }
+            if (plant && line.plant_code !== plant) {
+                return false;
+            }
+            if (rawMat && line.raw_mat_code !== rawMat) {
+                return false;
+            }
+            // PO without batch/drum fits any ticket
+            if (batchDrum && line.batch_drum && line.batch_drum !== batchDrum) {
+                return false;
+            }
+            return true;
+        });
+
+        select.html('<option value="">-</option>');
+        matches.forEach(function (line) {
+            var text = line.order_no;
+            if (!supplier) {
+                text += ' - ' + line.supplier_name;
+            }
+            if (!rawMat) {
+                text += ' - ' + line.raw_mat_name;
+            }
+            if (!batchDrum && line.batch_drum) {
+                text += ' - ' + line.batch_drum;
+            }
+            text += ' (' + (parseFloat(line.balance || 0) / 1000).toFixed(2) + ' MT)';
+            select.append($('<option>').val(line.id).text(text).data('line', line));
+        });
+
+        var keep = '';
+        if (matches.length === 1) {
+            keep = String(matches[0].id);
+        }
+        else if (current && select.find('option[value="' + current + '"]').length) {
+            keep = current;
+        }
+        select.val(keep).trigger('change.select2');
+        if (keep !== current) {
+            resetUpdatePoPreview();
+        }
+        showUpdatePoLine();
+    }
+
+    function loadUpdatePoLines() {
+        resetUpdatePoPreview();
+        var ids = $('#updatePoTickets input').map(function () {
+            return $(this).val();
+        }).get();
+        var select = $('#updatePoLine');
+
+        if (ids.length === 0) {
+            select.html('<option value="">-</option>');
+            showUpdatePoLine();
+            return;
+        }
+
+        $.post('php/modules/Weight/index.php', { action: 'orderLines', type: 'PO', ids: ids }, function (obj) {
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+            updatePoLines = obj.message;
+
+            // First load uses the clicked row; later reloads keep what the user picked
+            var wanted = {
+                supplier: { code: $('#updatePoSupplier').val() },
+                plant: { code: $('#updatePoPlant').val() },
+                rawMat: { code: $('#updatePoRawMat').val() },
+                batchDrum: { code: $('#updatePoBatchDrum').val() }
+            };
+            if (updatePoDefaults) {
+                wanted = updatePoDefaults;
+                updatePoDefaults = null;
+            }
+            fillUpdatePoFilter($('#updatePoSupplier'), 'supplier_code', 'supplier_name', wanted.supplier);
+            fillUpdatePoFilter($('#updatePoPlant'), 'plant_code', 'plant_name', wanted.plant);
+            fillUpdatePoFilter($('#updatePoRawMat'), 'raw_mat_code', 'raw_mat_name', wanted.rawMat);
+            fillUpdatePoFilter($('#updatePoBatchDrum'), 'batch_drum', 'batch_drum', wanted.batchDrum);
+            fillUpdatePoLineOptions();
+
+            $('.select2-container .select2-selection--single').css({
+                'padding-top': '4px',
+                'padding-bottom': '4px',
+                'height': 'auto'
+            });
+
+            $('.select2-container .select2-selection__arrow').css({
+                'padding-top': '33px',
+                'height': 'auto'
+            });
+        }).fail(function (xhr) {
+            alert("Could not load purchase orders: " + xhr.responseText.substring(0, 300));
+        });
+    }
+
+    function sendUpdatePo(mode) {
+        var ids = updatePoIds();
+        var lineId = $('#updatePoLine').val();
+
+        if (ids.length === 0 || !lineId) {
+            alert("Tick at least one ticket and choose a purchase order");
+            return;
+        }
+
+        $('#spinnerLoading').show();
+        $('#updatePoApply').prop('disabled', true);
+        $.post('php/modules/Weight/index.php', { action: 'moveOrder', type: 'PO', mode: mode, ids: ids, lineId: lineId }, function (obj) {
+            $('#spinnerLoading').hide();
+
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+
+            showUpdatePoResult(obj, mode);
+
+            if (mode === 'apply') {
+                var line = $('#updatePoLine option:selected').data('line');
+                if (line) {
+                    line.balance = obj.balanceAfter;
+                    fillUpdatePoLineOptions(); // refresh balance in the option label too
+                }
+                alert(`${obj.moved} moved to ${obj.orderNo}, ${obj.failed} failed`);
+                $('#weightTable').DataTable().ajax.reload(null, false);
+            }
+        }).fail(function () {
+            $('#spinnerLoading').hide();
+            alert("Something went wrong");
+        });
+    }
+
+    function showUpdatePoResult(obj, mode) {
+        var colours = { ok: 'table-success', change: 'table-warning', fail: 'table-danger' };
+        var changed = 0;
+        var rows = '';
+
+        obj.results.forEach(function (r) {
+            var note = 'OK';
+            if (r.result === 'fail') {
+                note = escapeText(r.reason);
+            }
+            else if (r.result === 'change') {
+                changed++;
+                note = r.changes.map(escapeText).join('<br>');
+            }
+            rows += `<tr class="${colours[r.result]}"><td>${escapeText(r.ticket)}</td><td>${(r.weight / 1000).toFixed(2)} MT</td><td>${note}</td></tr>`;
+        });
+
+        var title = 'Preview (nothing saved yet)';
+        if (mode === 'apply') {
+            title = 'Result';
+        }
+
+        $('#updatePoPreview').html(`
+            <h6>${title}: balance ${(obj.balanceBefore / 1000).toFixed(2)} MT &rarr; ${(obj.balanceAfter / 1000).toFixed(2)} MT</h6>
+            <table class="table table-bordered align-middle">
+                <thead><tr><th>Transaction ID</th><th>Supplier Weight</th><th>Note</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+        `);
+
+        $('#updatePoAccept').prop('checked', false);
+        if (mode === 'preview') {
+            $('#updatePoAcceptBox').toggleClass('d-none', changed === 0);
+            $('#updatePoApply').text(`Apply ${obj.moved} ticket(s)`).prop('disabled', obj.moved === 0 || changed > 0);
+        }
+        else {
+            $('#updatePoAcceptBox').addClass('d-none');
+            $('#updatePoApply').text('Apply').prop('disabled', true);
+            // Moved tickets have left this group, so take them out of the list
+            obj.results.forEach(function (r) {
+                if (r.result !== 'fail') {
+                    $(`#updatePoTickets input[value="${r.id}"]`).closest('tr').remove();
+                }
+            });
+        }
+    }
+
+    function updatePo(id) {
+        var fromDateI = $('#fromDateSearch').val();
+        var toDateI = $('#toDateSearch').val();
+
+        $.post('php/getWeight.php', { userID: id, fromDate: fromDateI, toDate: toDateI, format: 'EXPANDABLE', acctType: 'GR' }, function (data) {
+            var obj = JSON.parse(data);
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+
+            var rows = '';
+            obj.message.weights.forEach(function (w) {
+                var posted = w.synced === 'Y';
+                rows += `
+                    <tr>
+                        <td><input type="checkbox" value="${w.id}" ${posted ? 'disabled' : ''} aria-label="Select ticket"></td>
+                        <td>${escapeText(w.transaction_id)}${posted ? ' <span class="badge bg-secondary">Posted</span>' : ''}</td>
+                        <td>${escapeText(w.delivery_no)}</td>
+                        <td>${escapeText(w.lorry_plate_no1)}</td>
+                        <td>${escapeText(w.tare_weight1_date)}</td>
+                        <td>${(parseFloat(w.nett_weight1) / 1000).toFixed(2)} MT</td>
+                        <td>${(parseFloat(w.supplier_weight || 0) / 1000).toFixed(2)} MT</td>
+                    </tr>`;
+            });
+
+            $('#updatePoTitle').text('Update PO: ' + obj.message.purchase_order);
+            $('#updatePoTickets').html(rows);
+            $('#updatePoAll').prop('checked', false);
+            $('#updatePoLine').val('');
+
+            $('#updatePoLine, .update-po-filter').each(function () {
+                if (!$(this).hasClass('select2-hidden-accessible')) {
+                    $(this).select2({ dropdownParent: $('#updatePoModal'), width: '100%' });
+                }
+            });
+            updatePoDefaults = {
+                supplier: { code: obj.message.supplier_code, name: obj.message.supplier_name },
+                plant: { code: obj.message.plant_code, name: obj.message.plant_name },
+                rawMat: { code: obj.message.raw_mat_code, name: obj.message.raw_mat_name },
+                batchDrum: { code: obj.message.batch_drum, name: obj.message.batch_drum }
+            };
+            loadUpdatePoLines();
+            $('.update-po-filter').off('change.filter').on('change.filter', fillUpdatePoLineOptions);
+
+            $('#updatePoAll').off('change').on('change', function () {
+                $('#updatePoTickets input:not(:disabled)').prop('checked', this.checked);
+                loadUpdatePoLines();
+            });
+            $('#updatePoTickets').off('change').on('change', 'input', loadUpdatePoLines);
+            $('#updatePoLine').off('change.preview').on('change.preview', function () {
+                resetUpdatePoPreview();
+                showUpdatePoLine();
+            });
+            $('#updatePoCheck').off('click').on('click', function () {
+                sendUpdatePo('preview');
+            });
+            $('#updatePoApply').off('click').on('click', function () {
+                sendUpdatePo('apply');
+            });
+            $('#updatePoAccept').off('change').on('change', function () {
+                $('#updatePoApply').prop('disabled', !this.checked);
+            });
+
+            $('#updatePoModal').modal('show');
+        });
     }
 
     function deactivate(id){

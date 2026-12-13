@@ -758,6 +758,182 @@ class WeightService
             'balanceBefore' => $balanceBefore, 'balanceAfter' => $balance];
     }
 
+    /**
+     * Open purchase order lines tickets can move to; any plant, like the weighing screen.
+     */
+    public function purchaseLines()
+    {
+        $sql = "SELECT id, po_no AS order_no, plant_code, plant_name, batch_drum, supplier_code, supplier_name, raw_mat_code, raw_mat_name, balance, status FROM Purchase_Order WHERE deleted='0' AND status='Open' ORDER BY po_no";
+
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->execute();
+        $lines = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $lines;
+    }
+
+    /**
+     * Purchase twin of moveToSalesOrder: moves complete Purchase tickets to one PO line.
+     * PO balance counts supplier_weight, like weight.php.
+     */
+    public function moveToPurchaseOrder(array $ids, $lineId, $dryRun, $allowedPlants, $username, $userId)
+    {
+        $db = $this->db;
+        $inventory = new InventoryService($db, $userId);
+        $db->begin_transaction();
+
+        try {
+            $lineStmt = $db->prepare("SELECT * FROM Purchase_Order WHERE id=? AND deleted='0' FOR UPDATE");
+            if (!$lineStmt) {
+                throw new Exception($db->error);
+            }
+            $lineStmt->bind_param('i', $lineId);
+            $lineStmt->execute();
+            $line = $lineStmt->get_result()->fetch_assoc();
+            $lineStmt->close();
+            if (!$line) {
+                throw new Exception('Purchase order not found');
+            }
+
+            $supplier = $this->findOne("SELECT name FROM Supplier WHERE supplier_code=? AND status='0' LIMIT 1", $line['supplier_code']);
+            $rawMat = $this->findOne("SELECT id, name FROM Raw_Mat WHERE raw_mat_code=? AND status='0' LIMIT 1", $line['raw_mat_code']);
+            if (!$supplier || !$rawMat) {
+                throw new Exception('The supplier or raw material of this purchase order is not active');
+            }
+
+            $orderNo = $line['po_no'];
+            $orderQuantity = (float) $line['order_quantity'];
+            $rate = $this->kgRate('Purchase', $rawMat['id']);
+            $isClosed = ($line['status'] == 'Close' || $line['status'] == 'Closed');
+            $balanceBefore = $orderQuantity - $this->usedWeight('Purchase', $orderNo, $line['raw_mat_code'], $rawMat['name'], $line['supplier_code']);
+            $balance = $balanceBefore;
+
+            // Lock and read every ticket first so they can be processed oldest first
+            $tickets = [];
+            foreach (array_unique($ids) as $id) {
+                $ticket = $inventory->lockWeight($id);
+                if ($ticket) {
+                    $tickets[] = $ticket;
+                }
+            }
+            usort($tickets, function ($a, $b) {
+                return [$a['transaction_date'], (int) $a['id']] <=> [$b['transaction_date'], (int) $b['id']];
+            });
+
+            $results = [];
+            $moved = 0;
+            foreach ($tickets as $old) {
+                $weight = (float) $old['supplier_weight'];
+                $sameUsage = $old['purchase_order'] === $orderNo && $old['raw_mat_code'] === $line['raw_mat_code'] && $old['raw_mat_name'] === $rawMat['name'] && $old['supplier_code'] === $line['supplier_code'];
+                if ($sameUsage) {
+                    $extra = 0;
+                }
+                else {
+                    $extra = $weight;
+                }
+
+                $reason = '';
+                if ($old['transaction_status'] !== 'Purchase' || $old['status'] != '0' || $old['is_complete'] !== 'Y' || $old['is_cancel'] === 'Y') {
+                    $reason = 'Not a completed purchase ticket';
+                }
+                else if ($allowedPlants !== null && !in_array($old['plant_code'], $allowedPlants)) {
+                    $reason = 'No access to this plant';
+                }
+                else if ($old['synced'] === 'Y') {
+                    $reason = 'Already posted';
+                }
+                else if ($sameUsage) {
+                    $reason = 'Already on this purchase order';
+                }
+                else if ($isClosed) {
+                    $reason = 'Purchase order is closed';
+                }
+                else if ($this->isPurchaseOrderClosed($old['purchase_order'], $old['raw_mat_code'], $old['supplier_code'])) {
+                    $reason = 'Current purchase order is closed';
+                }
+                else if ($balance - $extra < 0) {
+                    $reason = 'Over order quantity (balance left ' . round($balance / 1000, 2) . ' MT)';
+                }
+
+                $changes = [];
+                if ($old['supplier_code'] !== $line['supplier_code']) {
+                    $changes[] = 'Supplier: ' . $old['supplier_name'] . ' -> ' . $supplier['name'];
+                }
+                if ($old['raw_mat_code'] !== $line['raw_mat_code']) {
+                    $changes[] = 'Raw Material: ' . $old['raw_mat_name'] . ' -> ' . $rawMat['name'];
+                }
+                // Ticket follows the PO's batch/drum so stock moves to the right bucket; PO without one keeps the ticket's
+                $batchDrum = $old['batch_drum'];
+                if (!empty($line['batch_drum'])) {
+                    $batchDrum = $line['batch_drum'];
+                }
+                if ($batchDrum !== $old['batch_drum']) {
+                    $changes[] = 'Batch/Drum: ' . $old['batch_drum'] . ' -> ' . $batchDrum;
+                }
+
+                $result = ['id' => $old['id'], 'ticket' => $old['transaction_id'], 'weight' => $weight, 'result' => 'fail', 'reason' => $reason, 'changes' => $changes];
+                if ($reason !== '') {
+                    $results[] = $result;
+                    continue;
+                }
+
+                $balance -= $extra;
+                if (!$dryRun) {
+                    $inventory->applyWeighing($old, -1);
+                }
+
+                // Supplier weight in the raw material's unit changes only with the raw material
+                $supplierWeightUom = $old['supplier_weight_uom'];
+                if ($old['raw_mat_code'] !== $line['raw_mat_code']) {
+                    $supplierWeightUom = $weight * $rate;
+                }
+                $update = $db->prepare("UPDATE Weight SET purchase_order=?, supplier_code=?, supplier_name=?, raw_mat_code=?, raw_mat_name=?, supplier_weight_uom=?, po_supply_weight=?, balance=?, batch_drum=?, is_edit='Y', edit_reason='Mass update PO', modified_by=? WHERE id=?");
+                if (!$update) {
+                    throw new Exception($db->error);
+                }
+                $update->bind_param('ssssssssssi', $orderNo, $line['supplier_code'], $supplier['name'], $line['raw_mat_code'], $rawMat['name'],
+                    $supplierWeightUom, $line['order_quantity'], $balance, $batchDrum, $username, $old['id']);
+                if (!$update->execute()) {
+                    throw new Exception($update->error);
+                }
+                $update->close();
+
+                if (!$dryRun) {
+                    $inventory->applyWeighing($inventory->lockWeight($old['id']), 1);
+                }
+                $this->saveOrderBalance('Purchase', $orderNo, $line['raw_mat_code'], $line['supplier_code'], $balance, $rate);
+                // Gives the old order its weight back; does nothing for "Pending PO verification"
+                $this->recalcOrderBalance($old);
+
+                if (count($changes) > 0) {
+                    $result['result'] = 'change';
+                }
+                else {
+                    $result['result'] = 'ok';
+                }
+                $results[] = $result;
+                $moved++;
+            }
+
+            if ($dryRun) {
+                $db->rollback();
+            }
+            else if (!$db->commit()) {
+                throw new Exception($db->error);
+            }
+        }
+        catch (Throwable $e) {
+            $db->rollback();
+            return ['status' => 'failed', 'message' => $e->getMessage()];
+        }
+
+        return ['status' => 'success', 'orderNo' => $orderNo, 'results' => $results, 'moved' => $moved, 'failed' => count($results) - $moved,
+            'balanceBefore' => $balanceBefore, 'balanceAfter' => $balance];
+    }
+
     /* ---------------- Private ---------------- */
 
     // "CODE - Name"; the import keeps only the code part
@@ -830,6 +1006,27 @@ class WeightService
             throw new Exception($this->db->error);
         }
         $stmt->bind_param('sss', $orderNo, $productCode, $customerCode);
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new Exception($error);
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$row) {
+            return false;
+        }
+        return $row['status'] == 'Close' || $row['status'] == 'Closed';
+    }
+
+    // Update PO never touches a closed PO, so a ticket on one cannot move out either
+    private function isPurchaseOrderClosed($poNo, $rawMatCode, $supplierCode)
+    {
+        $stmt = $this->db->prepare("SELECT status FROM Purchase_Order WHERE po_no=? AND raw_mat_code=? AND supplier_code=? AND deleted='0' LIMIT 1");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('sss', $poNo, $rawMatCode, $supplierCode);
         if (!$stmt->execute()) {
             $error = $stmt->error;
             $stmt->close();

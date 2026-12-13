@@ -16,8 +16,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  *   lists      POST         Code/name lists for the import preview dropdowns
  *   import     POST JSON    {plantCode, batchDrum, rows}; saves each row in its own transaction
  *   cancel     POST         id, cancelId, cancelReason; cancels a weighing, takes stock back, recalculates SO/PO balance
- *   orderLines POST ids[]   Sales order lines the ticked tickets can move to
- *   moveOrder  POST         ids[], lineId, mode=preview|apply; mass update SO
+ *   orderLines POST ids[]   Open SO lines (or PO lines with type=PO) the ticked tickets can move to
+ *   moveOrder  POST         ids[], lineId, mode=preview|apply, type=PO for GR; mass update SO/PO
  */
 class WeightController
 {
@@ -209,7 +209,12 @@ class WeightController
     private function orderLines()
     {
         $this->massUpdateIds();
-        $lines = $this->transfer->salesLines();
+        if ($this->isPurchaseMove()) {
+            $lines = $this->transfer->purchaseLines();
+        }
+        else {
+            $lines = $this->transfer->salesLines();
+        }
         $this->jsonResponse(['status' => 'success', 'message' => $lines]);
     }
 
@@ -219,31 +224,50 @@ class WeightController
         $lineId = intval($_POST['lineId'] ?? 0);
         $mode = $_POST['mode'] ?? '';
         if ($lineId <= 0 || ($mode !== 'preview' && $mode !== 'apply')) {
-            $this->jsonResponse(['status' => 'failed', 'message' => 'Please choose a sales order']);
+            $this->jsonResponse(['status' => 'failed', 'message' => 'Please choose an order']);
         }
 
         $allowedPlants = null;
-        if (!hasModulePermission('Accounting', 'Delivery Order (DO)', ['view_all_plants'])) {
+        if (!hasModulePermission('Accounting', $this->massUpdateScreen(), ['view_all_plants'])) {
             $allowedPlants = (array) ($_SESSION['plant'] ?? []);
         }
 
-        $this->jsonResponse($this->transfer->moveToSalesOrder(
-            $ids,
-            $lineId,
-            $mode === 'preview',
-            $allowedPlants,
-            $_SESSION['username'],
-            $_SESSION['id']
-        ));
+        if ($this->isPurchaseMove()) {
+            $result = $this->transfer->moveToPurchaseOrder($ids, $lineId, $mode === 'preview', $allowedPlants, $_SESSION['username'], $_SESSION['id']);
+        }
+        else {
+            $result = $this->transfer->moveToSalesOrder($ids, $lineId, $mode === 'preview', $allowedPlants, $_SESSION['username'], $_SESSION['id']);
+        }
+        $this->jsonResponse($result);
     }
 
     /* ---------------- Helpers ---------------- */
 
+    // type=PO comes from the GR screen (Update PO); anything else is the DO screen (Update SO)
+    private function isPurchaseMove()
+    {
+        return ($_POST['type'] ?? '') === 'PO';
+    }
+
+    private function massUpdateScreen()
+    {
+        if ($this->isPurchaseMove()) {
+            return 'Goods Received (GR)';
+        }
+        return 'Delivery Order (DO)';
+    }
+
     // Permission check plus the ticked ids, shared by the two mass update actions
     private function massUpdateIds()
     {
-        if (!hasModulePermission('Accounting', 'Delivery Order (DO)', ['mass_update_so'])) {
-            $this->jsonResponse(['status' => 'failed', 'message' => 'You do not have permission to mass update sales orders']);
+        if ($this->isPurchaseMove()) {
+            $permission = 'mass_update_po';
+        }
+        else {
+            $permission = 'mass_update_so';
+        }
+        if (!hasModulePermission('Accounting', $this->massUpdateScreen(), [$permission])) {
+            $this->jsonResponse(['status' => 'failed', 'message' => 'You do not have permission to mass update orders']);
         }
 
         $ids = [];
