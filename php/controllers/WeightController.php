@@ -209,7 +209,7 @@ class WeightController
     private function orderLines()
     {
         $this->massUpdateIds();
-        $lines = $this->transfer->salesLines(hasModulePermission(self::MODULE, 'Sales', ['bypass_closed_order']));
+        $lines = $this->transfer->salesLines();
         $this->jsonResponse(['status' => 'success', 'message' => $lines]);
     }
 
@@ -232,7 +232,6 @@ class WeightController
             $lineId,
             $mode === 'preview',
             $allowedPlants,
-            hasModulePermission(self::MODULE, 'Sales', ['bypass_closed_order']),
             $_SESSION['username'],
             $_SESSION['id']
         ));
@@ -243,7 +242,7 @@ class WeightController
     // Permission check plus the ticked ids, shared by the two mass update actions
     private function massUpdateIds()
     {
-        if (!hasModulePermission('Accounting', 'Delivery Order (DO)', ['mass_update_sopo'])) {
+        if (!hasModulePermission('Accounting', 'Delivery Order (DO)', ['mass_update_so'])) {
             $this->jsonResponse(['status' => 'failed', 'message' => 'You do not have permission to mass update sales orders']);
         }
 

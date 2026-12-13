@@ -248,6 +248,13 @@ if(isset($_POST['userID'])){
                         $message['site_name'] = $row['site_name'] ?? '';
                         $message['destination'] = $row['destination'] ?? '';
                         $message['plant_name'] = $row['plant_name'] ?? '';
+                        // Update SO popup pre-selects these filters
+                        $message['plant_code'] = $row['plant_code'] ?? '';
+                        $message['customer_code'] = $row['customer_code'] ?? '';
+                        $message['customer_name'] = $row['customer_name'] ?? '';
+                        $message['product_code'] = $row['product_code'] ?? '';
+                        $message['product_name'] = $row['product_name'] ?? '';
+                        $message['batch_drum'] = $row['batch_drum'] ?? '';
                         $message['lorry_plate_no1'] = $row['lorry_plate_no1'] ?? '';
                         $message['transaction_id'] = $row['transaction_id'] ?? '';
                         $message['transaction_status'] = $row['transaction_status'] ?? '';

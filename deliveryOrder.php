@@ -328,29 +328,37 @@ else{
                                             <tbody id="updateSoTickets"></tbody>
                                         </table>
                                     </div>
-                                    <h6 class="fw-bold">New Sales Order</h6>
-                                    <label for="updateSoLine" class="form-label">SO No</label>
-                                    <select id="updateSoLine" class="form-select" style="width:100%"></select>
-                                    <div class="row mt-2">
-                                        <div class="col-md-4 mb-2">
+                                    <h6 class="fw-bold mt-3">New Sales Order</h6>
+                                    <div class="row">
+                                        <div class="col-md-3 mb-2">
                                             <label for="updateSoCustomer" class="form-label">Customer</label>
-                                            <input type="text" class="form-control" id="updateSoCustomer" readonly>
+                                            <select id="updateSoCustomer" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoPlant" class="form-label">Plant</label>
+                                            <select id="updateSoPlant" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoProduct" class="form-label">Product</label>
+                                            <select id="updateSoProduct" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoBatchDrum" class="form-label">Batch/Drum</label>
+                                            <select id="updateSoBatchDrum" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updateSoLine" class="form-label">SO No</label>
+                                            <select id="updateSoLine" class="form-select" style="width:100%"></select>
                                         </div>
                                         <div class="col-md-4 mb-2">
-                                            <label for="updateSoProduct" class="form-label">Product</label>
-                                            <input type="text" class="form-control" id="updateSoProduct" readonly>
-                                        </div>
-                                        <div class="col-md-1 mb-2">
-                                            <label for="updateSoPlant" class="form-label">Plant</label>
-                                            <input type="text" class="form-control" id="updateSoPlant" readonly>
-                                        </div>
-                                        <div class="col-md-2 mb-2">
                                             <label for="updateSoBalance" class="form-label">Balance (MT)</label>
-                                            <input type="text" class="form-control" id="updateSoBalance" readonly>
+                                            <input type="text" class="form-control bg-light" id="updateSoBalance" readonly>
                                         </div>
-                                        <div class="col-md-1 mb-2">
+                                        <div class="col-md-4 mb-2">
                                             <label for="updateSoStatus" class="form-label">Status</label>
-                                            <input type="text" class="form-control" id="updateSoStatus" readonly>
+                                            <input type="text" class="form-control bg-light" id="updateSoStatus" readonly>
                                         </div>
                                     </div>
                                     <div id="updateSoPreview" class="mt-3"></div>
@@ -841,7 +849,7 @@ else{
                                     </a>
                                 </li>`;
                         }
-                        if (isSADMIN || doPerms.includes('mass_update_sopo')) {
+                        if (isSADMIN || doPerms.includes('mass_update_so')) {
                             items += `
                                 <li>
                                     <a class="dropdown-item" onclick="updateSo(${data})">
@@ -1048,9 +1056,6 @@ else{
         else {
             line = {};
         }
-        $('#updateSoCustomer').val(line.customer_name || '');
-        $('#updateSoProduct').val(line.product_name || '');
-        $('#updateSoPlant').val(line.plant_code || '');
         $('#updateSoBalance').val(balance);
         $('#updateSoStatus').val(line.status || '');
     }
@@ -1063,17 +1068,104 @@ else{
         $('#updateSoApply').prop('disabled', true).text('Apply');
     }
 
+    var updateSoLines = [];
+    var updateSoDefaults = null; // the clicked DO row's customer/plant/product, used once when the popup opens
+
+    // Fill one filter with the distinct values in the SO list; keeps the wanted value even if no SO has it
+    function fillUpdateSoFilter(select, codeKey, nameKey, wanted) {
+        var seen = {};
+        var items = [];
+        updateSoLines.forEach(function (line) {
+            var code = line[codeKey] || '';
+            if (code !== '' && !seen[code]) {
+                seen[code] = true;
+                items.push({ code: code, name: line[nameKey] || '' });
+            }
+        });
+        if (wanted.code && !seen[wanted.code]) {
+            items.push({ code: wanted.code, name: wanted.name || '' });
+        }
+        items.sort(function (a, b) {
+            return a.code.localeCompare(b.code);
+        });
+
+        select.html('<option value="">All</option>');
+        items.forEach(function (item) {
+            var text = item.code;
+            if (item.name !== '' && item.name !== item.code) {
+                text = item.code + ' - ' + item.name;
+            }
+            select.append($('<option>').val(item.code).text(text));
+        });
+        select.val(wanted.code || '').trigger('change.select2');
+    }
+
+    // SO No lists only lines matching the Customer / Plant / Product filters
+    function fillUpdateSoLineOptions() {
+        var select = $('#updateSoLine');
+        var current = select.val();
+        var customer = $('#updateSoCustomer').val();
+        var plant = $('#updateSoPlant').val();
+        var product = $('#updateSoProduct').val();
+        var batchDrum = $('#updateSoBatchDrum').val();
+
+        var matches = updateSoLines.filter(function (line) {
+            if (customer && line.customer_code !== customer) {
+                return false;
+            }
+            if (plant && line.plant_code !== plant) {
+                return false;
+            }
+            if (product && line.product_code !== product) {
+                return false;
+            }
+            // SO without batch/drum fits any ticket
+            if (batchDrum && line.batch_drum && line.batch_drum !== batchDrum) {
+                return false;
+            }
+            return true;
+        });
+
+        select.html('<option value="">-</option>');
+        matches.forEach(function (line) {
+            var text = line.order_no;
+            if (!customer) {
+                text += ' - ' + line.customer_name;
+            }
+            if (!product) {
+                text += ' - ' + line.product_name;
+            }
+            if (!batchDrum && line.batch_drum) {
+                text += ' - ' + line.batch_drum;
+            }
+            text += ' (' + (parseFloat(line.balance || 0) / 1000).toFixed(2) + ' MT)';
+            select.append($('<option>').val(line.id).text(text).data('line', line));
+        });
+
+        var keep = '';
+        if (matches.length === 1) {
+            keep = String(matches[0].id);
+        }
+        else if (current && select.find('option[value="' + current + '"]').length) {
+            keep = current;
+        }
+        select.val(keep).trigger('change.select2');
+        if (keep !== current) {
+            resetUpdateSoPreview();
+        }
+        showUpdateSoLine();
+    }
+
     function loadUpdateSoLines() {
         resetUpdateSoPreview();
         var ids = $('#updateSoTickets input').map(function () {
             return $(this).val();
         }).get();
         var select = $('#updateSoLine');
-        var current = select.val();
-        select.html('<option value="">-</option>');
-        showUpdateSoLine();
 
         if (ids.length === 0) {
+            select.html('<option value="">-</option>');
+            showUpdateSoLine();
             return;
         }
 
@@ -1082,12 +1174,37 @@ else{
                 alert(obj.message);
                 return;
             }
-            select.html('<option value="">-</option>');
-            obj.message.forEach(function (line) {
-                // Product stays in the label: one SO number can have several product lines
-                select.append($('<option>').val(line.id).text(`${line.order_no} - ${line.product_name}`).data('line', line));
+            updateSoLines = obj.message;
+
+            // First load uses the clicked row; later reloads keep what the user picked
+            var wanted = {
+                customer: { code: $('#updateSoCustomer').val() },
+                plant: { code: $('#updateSoPlant').val() },
+                product: { code: $('#updateSoProduct').val() },
+                batchDrum: { code: $('#updateSoBatchDrum').val() }
+            };
+            if (updateSoDefaults) {
+                wanted = updateSoDefaults;
+                updateSoDefaults = null;
+            }
+            fillUpdateSoFilter($('#updateSoCustomer'), 'customer_code', 'customer_name', wanted.customer);
+            fillUpdateSoFilter($('#updateSoPlant'), 'plant_code', 'plant_name', wanted.plant);
+            fillUpdateSoFilter($('#updateSoProduct'), 'product_code', 'product_name', wanted.product);
+            fillUpdateSoFilter($('#updateSoBatchDrum'), 'batch_drum', 'batch_drum', wanted.batchDrum);
+            fillUpdateSoLineOptions();
+
+            // Apply custom styling to Select2 elements in addModal
+            $('.select2-container .select2-selection--single').css({
+                'padding-top': '4px',
+                'padding-bottom': '4px',
+                'height': 'auto'
             });
-            select.val(current || '').trigger('change.select2');
+
+            $('.select2-container .select2-selection__arrow').css({
+                'padding-top': '33px',
+                'height': 'auto'
+            });
+
             showUpdateSoLine();
         }).fail(function (xhr) {
             alert("Could not load sales orders: " + xhr.responseText.substring(0, 300));
@@ -1119,7 +1236,7 @@ else{
                 var line = $('#updateSoLine option:selected').data('line');
                 if (line) {
                     line.balance = obj.balanceAfter;
-                    showUpdateSoLine();
+                    fillUpdateSoLineOptions(); // refresh balance in the option label too
                 }
                 alert(`${obj.moved} moved to ${obj.orderNo}, ${obj.failed} failed`);
                 $('#weightTable').DataTable().ajax.reload(null, false);
@@ -1207,10 +1324,19 @@ else{
             $('#updateSoAll').prop('checked', false);
             $('#updateSoLine').val('');
 
-            if (!$('#updateSoLine').hasClass('select2-hidden-accessible')) {
-                $('#updateSoLine').select2({ dropdownParent: $('#updateSoModal'), width: '100%' });
-            }
+            $('#updateSoLine, .update-so-filter').each(function () {
+                if (!$(this).hasClass('select2-hidden-accessible')) {
+                    $(this).select2({ dropdownParent: $('#updateSoModal'), width: '100%' });
+                }
+            });
+            updateSoDefaults = {
+                customer: { code: obj.message.customer_code, name: obj.message.customer_name },
+                plant: { code: obj.message.plant_code, name: obj.message.plant_name },
+                product: { code: obj.message.product_code, name: obj.message.product_name },
+                batchDrum: { code: obj.message.batch_drum, name: obj.message.batch_drum }
+            };
             loadUpdateSoLines();
+            $('.update-so-filter').off('change.filter').on('change.filter', fillUpdateSoLineOptions);
 
             $('#updateSoAll').off('change').on('change', function () {
                 $('#updateSoTickets input:not(:disabled)').prop('checked', this.checked);
