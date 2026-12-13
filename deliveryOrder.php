@@ -193,6 +193,7 @@ else{
                                                             <label for="soSearch" class="form-label">Customer P/O No</label>
                                                             <select id="soSearch" class="form-select select2">
                                                                 <option selected>-</option>
+                                                                <option value="Pending SO verification">Pending SO verification</option>
                                                                 <?php while($rowSo = mysqli_fetch_assoc($salesOrder)){ ?>
                                                                     <option value="<?=$rowSo['order_no'] ?>"><?=$rowSo['order_no'] ?></option>
                                                                 <?php } ?>
@@ -302,6 +303,78 @@ else{
                             </div><!-- /.modal-content -->
                         </div><!-- /.modal-dialog -->
                     </div><!-- /.modal -->
+
+                    <div class="modal fade" id="updateSoModal" tabindex="-1" role="dialog" aria-labelledby="updateSoTitle" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-scrollable modal-xl">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="updateSoTitle"></h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <h6 class="fw-bold">Weighing Records</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered nowrap align-middle" style="width:100%">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th><input type="checkbox" id="updateSoAll" aria-label="Select all tickets"></th>
+                                                    <th>Transaction ID</th>
+                                                    <th>DO No.</th>
+                                                    <th>Vehicle</th>
+                                                    <th>Outgoing Date</th>
+                                                    <th>Nett Weight</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="updateSoTickets"></tbody>
+                                        </table>
+                                    </div>
+                                    <h6 class="fw-bold mt-3">New Sales Order</h6>
+                                    <div class="row">
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoCustomer" class="form-label">Customer</label>
+                                            <select id="updateSoCustomer" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoPlant" class="form-label">Plant</label>
+                                            <select id="updateSoPlant" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoProduct" class="form-label">Product</label>
+                                            <select id="updateSoProduct" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-3 mb-2">
+                                            <label for="updateSoBatchDrum" class="form-label">Batch/Drum</label>
+                                            <select id="updateSoBatchDrum" class="form-select update-so-filter" style="width:100%"></select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updateSoLine" class="form-label">SO No</label>
+                                            <select id="updateSoLine" class="form-select" style="width:100%"></select>
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updateSoBalance" class="form-label">Balance (MT)</label>
+                                            <input type="text" class="form-control bg-light" id="updateSoBalance" readonly>
+                                        </div>
+                                        <div class="col-md-4 mb-2">
+                                            <label for="updateSoStatus" class="form-label">Status</label>
+                                            <input type="text" class="form-control bg-light" id="updateSoStatus" readonly>
+                                        </div>
+                                    </div>
+                                    <div id="updateSoPreview" class="mt-3"></div>
+                                </div>
+                                <div class="modal-footer">
+                                    <div class="form-check me-auto d-none" id="updateSoAcceptBox">
+                                        <input type="checkbox" class="form-check-input" id="updateSoAccept">
+                                        <label class="form-check-label" for="updateSoAccept">I accept the customer / product changes above</label>
+                                    </div>
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                                    <button type="button" class="btn btn-warning" id="updateSoCheck">Check</button>
+                                    <button type="button" class="btn btn-primary" id="updateSoApply" disabled>Apply</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <!-- container-fluid -->
             </div>
@@ -765,24 +838,38 @@ else{
                     class: 'action-button',
                     orderable: false,
                     render: function ( data, type, row ) {
-                        if (isSADMIN || (permissions['Accounting'] && permissions['Accounting']['Delivery Order (DO)'] && permissions['Accounting']['Delivery Order (DO)'].includes('post_to_sql'))) {
-                            return `
-                                <div class="dropdown d-inline-block">
-                                    <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        <i class="ri-more-fill align-middle"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li>
-                                            <a class="dropdown-item post-item-btn" id="post${data}" onclick="post(${data})">
-                                                <i class="mdi-post align-bottom me-2 text-muted"></i> Post
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            `;
+                        var doPerms = (permissions['Accounting'] && permissions['Accounting']['Delivery Order (DO)']) || [];
+                        var items = '';
+
+                        if (isSADMIN || doPerms.includes('post_to_sql')) {
+                            items += `
+                                <li>
+                                    <a class="dropdown-item post-item-btn" id="post${data}" onclick="post(${data})">
+                                        <i class="mdi-post align-bottom me-2 text-muted"></i> Post
+                                    </a>
+                                </li>`;
+                        }
+                        if (isSADMIN || doPerms.includes('mass_update_so')) {
+                            items += `
+                                <li>
+                                    <a class="dropdown-item" onclick="updateSo(${data})">
+                                        <i class="ri-edit-2-line align-bottom me-2 text-muted"></i> Update SO
+                                    </a>
+                                </li>`;
                         }
 
-                        return '';
+                        if (items === '') {
+                            return '';
+                        }
+
+                        return `
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="ri-more-fill align-middle"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                            </div>
+                        `;
                     }
                 }
             ],
@@ -947,6 +1034,330 @@ else{
                     option.prop('disabled', false);
                 }
             });
+        });
+    }
+
+    function escapeText(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
+    }
+
+    function updateSoIds() {
+        return $('#updateSoTickets input:checked').map(function () {
+            return $(this).val();
+        }).get();
+    }
+
+    function showUpdateSoLine() {
+        var line = $('#updateSoLine option:selected').data('line');
+        var balance = '';
+        if (line) {
+            balance = (parseFloat(line.balance || 0) / 1000).toFixed(2);
+        }
+        else {
+            line = {};
+        }
+        $('#updateSoBalance').val(balance);
+        $('#updateSoStatus').val(line.status || '');
+    }
+
+    // Any change to the tickets or the order makes the preview stale
+    function resetUpdateSoPreview() {
+        $('#updateSoPreview').empty();
+        $('#updateSoAcceptBox').addClass('d-none');
+        $('#updateSoAccept').prop('checked', false);
+        $('#updateSoApply').prop('disabled', true).text('Apply');
+    }
+
+    var updateSoLines = [];
+    var updateSoDefaults = null; // the clicked DO row's customer/plant/product, used once when the popup opens
+
+    // Fill one filter with the distinct values in the SO list; keeps the wanted value even if no SO has it
+    function fillUpdateSoFilter(select, codeKey, nameKey, wanted) {
+        var seen = {};
+        var items = [];
+        updateSoLines.forEach(function (line) {
+            var code = line[codeKey] || '';
+            if (code !== '' && !seen[code]) {
+                seen[code] = true;
+                items.push({ code: code, name: line[nameKey] || '' });
+            }
+        });
+        if (wanted.code && !seen[wanted.code]) {
+            items.push({ code: wanted.code, name: wanted.name || '' });
+        }
+        items.sort(function (a, b) {
+            return a.code.localeCompare(b.code);
+        });
+
+        select.html('<option value="">All</option>');
+        items.forEach(function (item) {
+            var text = item.code;
+            if (item.name !== '' && item.name !== item.code) {
+                text = item.code + ' - ' + item.name;
+            }
+            select.append($('<option>').val(item.code).text(text));
+        });
+        select.val(wanted.code || '').trigger('change.select2');
+    }
+
+    // SO No lists only lines matching the Customer / Plant / Product filters
+    function fillUpdateSoLineOptions() {
+        var select = $('#updateSoLine');
+        var current = select.val();
+        var customer = $('#updateSoCustomer').val();
+        var plant = $('#updateSoPlant').val();
+        var product = $('#updateSoProduct').val();
+        var batchDrum = $('#updateSoBatchDrum').val();
+
+        var matches = updateSoLines.filter(function (line) {
+            if (customer && line.customer_code !== customer) {
+                return false;
+            }
+            if (plant && line.plant_code !== plant) {
+                return false;
+            }
+            if (product && line.product_code !== product) {
+                return false;
+            }
+            // SO without batch/drum fits any ticket
+            if (batchDrum && line.batch_drum && line.batch_drum !== batchDrum) {
+                return false;
+            }
+            return true;
+        });
+
+        select.html('<option value="">-</option>');
+        matches.forEach(function (line) {
+            var text = line.order_no;
+            if (!customer) {
+                text += ' - ' + line.customer_name;
+            }
+            if (!product) {
+                text += ' - ' + line.product_name;
+            }
+            if (!batchDrum && line.batch_drum) {
+                text += ' - ' + line.batch_drum;
+            }
+            text += ' (' + (parseFloat(line.balance || 0) / 1000).toFixed(2) + ' MT)';
+            select.append($('<option>').val(line.id).text(text).data('line', line));
+        });
+
+        var keep = '';
+        if (matches.length === 1) {
+            keep = String(matches[0].id);
+        }
+        else if (current && select.find('option[value="' + current + '"]').length) {
+            keep = current;
+        }
+        select.val(keep).trigger('change.select2');
+        if (keep !== current) {
+            resetUpdateSoPreview();
+        }
+        showUpdateSoLine();
+    }
+
+    function loadUpdateSoLines() {
+        resetUpdateSoPreview();
+        var ids = $('#updateSoTickets input').map(function () {
+            return $(this).val();
+        }).get();
+        var select = $('#updateSoLine');
+
+        if (ids.length === 0) {
+            select.html('<option value="">-</option>');
+            showUpdateSoLine();
+            return;
+        }
+
+        $.post('php/modules/Weight/index.php', { action: 'orderLines', ids: ids }, function (obj) {
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+            updateSoLines = obj.message;
+
+            // First load uses the clicked row; later reloads keep what the user picked
+            var wanted = {
+                customer: { code: $('#updateSoCustomer').val() },
+                plant: { code: $('#updateSoPlant').val() },
+                product: { code: $('#updateSoProduct').val() },
+                batchDrum: { code: $('#updateSoBatchDrum').val() }
+            };
+            if (updateSoDefaults) {
+                wanted = updateSoDefaults;
+                updateSoDefaults = null;
+            }
+            fillUpdateSoFilter($('#updateSoCustomer'), 'customer_code', 'customer_name', wanted.customer);
+            fillUpdateSoFilter($('#updateSoPlant'), 'plant_code', 'plant_name', wanted.plant);
+            fillUpdateSoFilter($('#updateSoProduct'), 'product_code', 'product_name', wanted.product);
+            fillUpdateSoFilter($('#updateSoBatchDrum'), 'batch_drum', 'batch_drum', wanted.batchDrum);
+            fillUpdateSoLineOptions();
+
+            // Apply custom styling to Select2 elements in addModal
+            $('.select2-container .select2-selection--single').css({
+                'padding-top': '4px',
+                'padding-bottom': '4px',
+                'height': 'auto'
+            });
+
+            $('.select2-container .select2-selection__arrow').css({
+                'padding-top': '33px',
+                'height': 'auto'
+            });
+
+            showUpdateSoLine();
+        }).fail(function (xhr) {
+            alert("Could not load sales orders: " + xhr.responseText.substring(0, 300));
+        });
+    }
+
+    function sendUpdateSo(mode) {
+        var ids = updateSoIds();
+        var lineId = $('#updateSoLine').val();
+
+        if (ids.length === 0 || !lineId) {
+            alert("Tick at least one ticket and choose a sales order");
+            return;
+        }
+
+        $('#spinnerLoading').show();
+        $('#updateSoApply').prop('disabled', true);
+        $.post('php/modules/Weight/index.php', { action: 'moveOrder', mode: mode, ids: ids, lineId: lineId }, function (obj) {
+            $('#spinnerLoading').hide();
+
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+
+            showUpdateSoResult(obj, mode);
+
+            if (mode === 'apply') {
+                var line = $('#updateSoLine option:selected').data('line');
+                if (line) {
+                    line.balance = obj.balanceAfter;
+                    fillUpdateSoLineOptions(); // refresh balance in the option label too
+                }
+                alert(`${obj.moved} moved to ${obj.orderNo}, ${obj.failed} failed`);
+                $('#weightTable').DataTable().ajax.reload(null, false);
+            }
+        }).fail(function () {
+            $('#spinnerLoading').hide();
+            alert("Something went wrong");
+        });
+    }
+
+    function showUpdateSoResult(obj, mode) {
+        var colours = { ok: 'table-success', change: 'table-warning', fail: 'table-danger' };
+        var changed = 0;
+        var rows = '';
+
+        obj.results.forEach(function (r) {
+            var note = 'OK';
+            if (r.result === 'fail') {
+                note = escapeText(r.reason);
+            }
+            else if (r.result === 'change') {
+                changed++;
+                note = r.changes.map(escapeText).join('<br>');
+            }
+            rows += `<tr class="${colours[r.result]}"><td>${escapeText(r.ticket)}</td><td>${(r.weight / 1000).toFixed(2)} MT</td><td>${note}</td></tr>`;
+        });
+
+        var title = 'Preview (nothing saved yet)';
+        if (mode === 'apply') {
+            title = 'Result';
+        }
+
+        $('#updateSoPreview').html(`
+            <h6>${title}: balance ${(obj.balanceBefore / 1000).toFixed(2)} MT &rarr; ${(obj.balanceAfter / 1000).toFixed(2)} MT</h6>
+            <table class="table table-bordered align-middle">
+                <thead><tr><th>Transaction ID</th><th>Nett Weight</th><th>Note</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+        `);
+
+        $('#updateSoAccept').prop('checked', false);
+        if (mode === 'preview') {
+            $('#updateSoAcceptBox').toggleClass('d-none', changed === 0);
+            $('#updateSoApply').text(`Apply ${obj.moved} ticket(s)`).prop('disabled', obj.moved === 0 || changed > 0);
+        }
+        else {
+            $('#updateSoAcceptBox').addClass('d-none');
+            $('#updateSoApply').text('Apply').prop('disabled', true);
+            // Moved tickets have left this group, so take them out of the list
+            obj.results.forEach(function (r) {
+                if (r.result !== 'fail') {
+                    $(`#updateSoTickets input[value="${r.id}"]`).closest('tr').remove();
+                }
+            });
+        }
+    }
+
+    function updateSo(id) {
+        var fromDateI = $('#fromDateSearch').val();
+        var toDateI = $('#toDateSearch').val();
+
+        $.post('php/getWeight.php', { userID: id, fromDate: fromDateI, toDate: toDateI, format: 'EXPANDABLE', acctType: 'DO' }, function (data) {
+            var obj = JSON.parse(data);
+            if (obj.status !== 'success') {
+                alert(obj.message);
+                return;
+            }
+
+            var rows = '';
+            obj.message.weights.forEach(function (w) {
+                var posted = w.synced === 'Y';
+                rows += `
+                    <tr>
+                        <td><input type="checkbox" value="${w.id}" ${posted ? 'disabled' : ''} aria-label="Select ticket"></td>
+                        <td>${escapeText(w.transaction_id)}${posted ? ' <span class="badge bg-secondary">Posted</span>' : ''}</td>
+                        <td>${escapeText(w.delivery_no)}</td>
+                        <td>${escapeText(w.lorry_plate_no1)}</td>
+                        <td>${escapeText(w.tare_weight1_date)}</td>
+                        <td>${(parseFloat(w.nett_weight1) / 1000).toFixed(2)} MT</td>
+                    </tr>`;
+            });
+
+            $('#updateSoTitle').text('Update SO: ' + obj.message.purchase_order);
+            $('#updateSoTickets').html(rows);
+            $('#updateSoAll').prop('checked', false);
+            $('#updateSoLine').val('');
+
+            $('#updateSoLine, .update-so-filter').each(function () {
+                if (!$(this).hasClass('select2-hidden-accessible')) {
+                    $(this).select2({ dropdownParent: $('#updateSoModal'), width: '100%' });
+                }
+            });
+            updateSoDefaults = {
+                customer: { code: obj.message.customer_code, name: obj.message.customer_name },
+                plant: { code: obj.message.plant_code, name: obj.message.plant_name },
+                product: { code: obj.message.product_code, name: obj.message.product_name },
+                batchDrum: { code: obj.message.batch_drum, name: obj.message.batch_drum }
+            };
+            loadUpdateSoLines();
+            $('.update-so-filter').off('change.filter').on('change.filter', fillUpdateSoLineOptions);
+
+            $('#updateSoAll').off('change').on('change', function () {
+                $('#updateSoTickets input:not(:disabled)').prop('checked', this.checked);
+                loadUpdateSoLines();
+            });
+            $('#updateSoTickets').off('change').on('change', 'input', loadUpdateSoLines);
+            $('#updateSoLine').off('change.preview').on('change.preview', function () {
+                resetUpdateSoPreview();
+                showUpdateSoLine();
+            });
+            $('#updateSoCheck').off('click').on('click', function () {
+                sendUpdateSo('preview');
+            });
+            $('#updateSoApply').off('click').on('click', function () {
+                sendUpdateSo('apply');
+            });
+            $('#updateSoAccept').off('change').on('change', function () {
+                $('#updateSoApply').prop('disabled', !this.checked);
+            });
+
+            $('#updateSoModal').modal('show');
         });
     }
 

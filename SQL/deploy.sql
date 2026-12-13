@@ -4357,3 +4357,8 @@ DELIMITER ;
 INSERT INTO `permissions` (`name`, `modules`) VALUES
 ('export_weighing', '[\"3\",\"2\",\"5\",\"1\",\"4\"]'),
 ('import_weighing', '[\"3\",\"2\",\"5\",\"1\",\"4\"]');
+
+-- 13/12/2026 --
+INSERT INTO `permissions` (`name`, `modules`) VALUES
+('mass_update_so', '[\"7\"]'),
+('mass_update_po', '[\"9\"]');
