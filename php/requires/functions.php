@@ -110,27 +110,28 @@ function calculateLFOVolumeLitres(
     float $diameter,
     float $length,
     float $liquidHeight,
-    float $constant = 1000.24 // Litres per m³
+    float $constant = 1000 // Litres per m³ (Excel C)
 ) {
-    $PI = 22/7;               // Excel π
-    $R  = $diameter / 2;
+    $R = $diameter / 2;
 
     if ($liquidHeight <= 0) {
         return 0;
     }
 
     if ($liquidHeight >= $diameter) {
-        $area = $PI * $R * $R;
+        $area = M_PI * $R * $R;
     } else {
         $area =
             ($R * $R * acos(($R - $liquidHeight) / $R)) -
             (($R - $liquidHeight) * sqrt((2 * $R * $liquidHeight) - ($liquidHeight * $liquidHeight)));
     }
 
+    // Excel uses π = 22/7 for the half circle, which adds a fixed extra area
+    $area += ($R * $R / 2) * ((22/7) - M_PI);
+
     $volume_m3 = $area * $length;
 
-    // ⚠️ IMPORTANT: multiply by 1100, not 1000
-    return round($volume_m3 * $constant, 0);
+    return round($volume_m3 * $constant, 2);
 }
 
 // Update weighing with modules
