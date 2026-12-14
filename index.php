@@ -1112,14 +1112,31 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         });
 
         $('#exportSelected').on('click', function(){
+            var exportData = { action: 'export', ids: Array.from(selectedWeightIds) };
+            // Nothing ticked: export what the filter bar matches (same filters as loadWeightTable)
             if (selectedWeightIds.size == 0) {
-                $("#failBtn").attr('data-toast-text', 'Please tick the complete records to export');
-                $("#failBtn").click();
-                return;
+                exportData = {
+                    action: 'export',
+                    filters: {
+                        fromDate: $('#fromDateSearch').val() || '',
+                        toDate: $('#toDateSearch').val() || '',
+                        status: $('#statusSearch').val() || '',
+                        customer: $('#customerNoSearch').val() || '',
+                        vehicle: $('#vehicleNo').val() || '',
+                        invoice: $('#invoiceNoSearch').val() || '',
+                        batch: $('#batchNoSearch').val() || '',
+                        product: $('#productSearch').val() || '',
+                        rawMaterial: $('#rawMatSearch').val() || '',
+                        plant: $('#plantSearch').val() || '',
+                        soNo: $('#soSearch').val() || '',
+                        poNo: $('#poSearch').val() || '',
+                        batchDrum: $('#batchDrumSearch').val() || ''
+                    }
+                };
             }
 
             $('#spinnerLoading').show();
-            $.post(TRANSFER_URL, { action: 'export', ids: Array.from(selectedWeightIds) }, function(obj){
+            $.post(TRANSFER_URL, exportData, function(obj){
                 $('#spinnerLoading').hide();
                 if (obj.status !== 'success') {
                     $("#failBtn").attr('data-toast-text', obj.message);
