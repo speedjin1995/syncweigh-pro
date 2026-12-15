@@ -3,13 +3,13 @@
  * Bulk Refresh for Stock Take: one request recalculates and saves every stock
  * take in the range (max 1 month), oldest first so each record's previous
  * reading comes from the one already refreshed. Same maths as the Refresh
- * button in bitumen.php with calculateBitumen.php / calculateLiquid.php /
- * getPreviousStockTake.php. Incoming and the other sections stay as saved.
+ * button in bitumen.php (StockTakeService, also behind calculateBitumen.php /
+ * calculateLiquid.php / getPreviousStockTake.php). Incoming and the other sections stay as saved.
  * Stops at the first record that fails; records before it stay saved.
  */
 session_start();
 require_once "db_connect.php";
-require_once "requires/functions.php";
+require_once "services/StockTakeService.php";
 require_once "requires/permissions.php";
 
 if (!isset($_SESSION['id'])) {
@@ -106,10 +106,11 @@ $stmt->close();
 $lfoRawMatCode = bulkFindRawMatCode($db, 'LFFO001', '3003/002');
 $dieselRawMatCode = bulkFindRawMatCode($db, 'DIE001', '3003/001');
 
+$service = new StockTakeService($db);
 $refreshed = 0;
 foreach ($records as $record) {
     try {
-        bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $username);
+        bulkRefreshRecord($db, $service, $record, $lfoRawMatCode, $dieselRawMatCode, $username);
     } catch (Throwable $e) {
         echo json_encode(array(
             "status" => "failed",
@@ -125,7 +126,7 @@ echo json_encode(array("status" => "success", "refreshed" => $refreshed));
 
 /* =========================== Helpers =========================== */
 
-function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $username)
+function bulkRefreshRecord($db, $service, $record, $lfoRawMatCode, $dieselRawMatCode, $username)
 {
     $plantId = $record['plant_id'];
     $batchDrum = $record['batch_drum'];
@@ -139,7 +140,7 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
         $actualLevel = bulkActualLevel($row['bitumenStatus'] ?? '', $row['level'] ?? '', floatval($asset['height'] ?? 0) * 1000);
         $weight = 0;
         if ($actualLevel != 0 && (string) ($row['temperature'] ?? '') !== '') {
-            $weight = bulkBitumenWeight($db, $plantId, $batchDrum, $actualLevel, $row['temperature'], $row['assetId'] ?? 0);
+            $weight = $service->calculateBitumen($plantId, $batchDrum, $actualLevel, $row['temperature'], $row['assetId'] ?? 0)['observedMT'];
         }
         $sixtySeventy[$key]['actualLevel'] = bulkFixed($actualLevel, 2);
         $sixtySeventy[$key]['sixtyseventy'] = bulkFixed($weight, 2);
@@ -156,7 +157,7 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
         $actualLevel = bulkActualLevel($row['pg76Status'] ?? '', $row['pg76Level'] ?? '', floatval($asset['height'] ?? 0) * 1000);
         $weight = 0;
         if ($actualLevel != 0 && (string) ($row['pg76Temp'] ?? '') !== '') {
-            $weight = bulkBitumenWeight($db, $plantId, $batchDrum, $actualLevel, $row['pg76Temp'], $row['pg76AssetId'] ?? 0);
+            $weight = $service->calculateBitumen($plantId, $batchDrum, $actualLevel, $row['pg76Temp'], $row['pg76AssetId'] ?? 0)['observedMT'];
         }
         $pg76[$key]['pg76ActualLevel'] = bulkFixed($actualLevel, 2);
         $pg76[$key]['pgSeventySix'] = bulkFixed($weight, 2);
@@ -164,7 +165,8 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
     }
     $pg76['totalPg76'] = bulkNullIfEmpty(bulkFixed($total, 2));
 
-    $previous = bulkPreviousStockTake($db, $plantId, $batchDrum, $record['declaration_datetime']);
+    // Minute precision, like the d-m-Y H:i value the page sends
+    $previous = $service->getPreviousStockTake($plantId, $batchDrum, date('Y-m-d H:i:00', strtotime($record['declaration_datetime'])));
 
     // LFO: incoming stays as typed by the user
     $lfo = bulkDecode($record['lfo']);
@@ -176,7 +178,7 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
         $actualLevel = bulkActualLevel($row['lfoStatus'] ?? '', $row['lfoLevel'] ?? '', floatval($asset['height'] ?? 0));
         $lfo[$key]['lfoActualLevel'] = bulkFixed($actualLevel, 2);
         if ($actualLevel != 0) {
-            $result = bulkLiquidVolume($db, $lfoRawMatCode, floatval($asset['diameter'] ?? 0), floatval($asset['length'] ?? 0), $actualLevel, $plantId, $batchDrum);
+            $result = $service->calculateLiquid($lfoRawMatCode,floatval($asset['diameter'] ?? 0), floatval($asset['length'] ?? 0), $actualLevel, $plantId, $batchDrum);
             $lfo[$key]['lfoVolume'] = bulkFixed($result['volumeLitres'], 0);
             $lfo[$key]['lfoWeight'] = bulkFixed($result['volumeMt'], 2);
         }
@@ -187,7 +189,7 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
         $totalVolume += floatval($lfo[$key]['lfoVolume']);
         $totalWeight += floatval($lfo[$key]['lfoWeight']);
     }
-    $previousLfo = bulkPreviousReading($previous['previous_lfo']);
+    $previousLfo = bulkPreviousReading($previous['previous_lfo'] ?? null);
     $lfoUsage = floatval($previousLfo) + floatval($lfo['lfoIncoming'] ?? 0) - $totalVolume;
     $lfo['previousLfoReading'] = bulkNullIfEmpty($previousLfo);
     $lfo['totalLfoLitre'] = bulkNullIfEmpty(bulkFixed($totalVolume, 0));
@@ -203,7 +205,7 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
         $actualLevel = bulkActualLevel($row['dieselStatus'] ?? '', $row['dieselLevel'] ?? '', floatval($asset['height'] ?? 0));
         $diesel[$key]['dieselActualLevel'] = bulkFixed($actualLevel, 2);
         if ($actualLevel != 0) {
-            $result = bulkLiquidVolume($db, $dieselRawMatCode, floatval($asset['diameter'] ?? 0), floatval($asset['length'] ?? 0), $actualLevel, $plantId, $batchDrum);
+            $result = $service->calculateLiquid($dieselRawMatCode,floatval($asset['diameter'] ?? 0), floatval($asset['length'] ?? 0), $actualLevel, $plantId, $batchDrum);
             $diesel[$key]['dieselVolume'] = bulkFixed($result['volumeLitres'], 0);
             $diesel[$key]['dieselWeight'] = bulkFixed($result['volumeMt'], 2);
         }
@@ -212,7 +214,7 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
         }
         $totalVolume += floatval($diesel[$key]['dieselVolume'] ?? 0);
     }
-    $previousDiesel = bulkPreviousReading($previous['previous_diesel']);
+    $previousDiesel = bulkPreviousReading($previous['previous_diesel'] ?? null);
     $dieselUsage = floatval($previousDiesel) + floatval($diesel['dieselIncoming'] ?? 0) - $totalVolume;
     $diesel['previousDieselReading'] = bulkNullIfEmpty($previousDiesel);
     $diesel['totalDiesel'] = bulkNullIfEmpty(bulkFixed($totalVolume, 0));
@@ -248,148 +250,6 @@ function bulkRefreshRecord($db, $record, $lfoRawMatCode, $dieselRawMatCode, $use
     }
     $update_stmt->close();
     $db->commit();
-}
-
-// Same as calculateBitumen.php; returns observed MT
-function bulkBitumenWeight($db, $plantId, $batchDrum, $level, $temp, $assetId)
-{
-    $levelCm = (string) (floatval($level) / 10);
-    $lookup = bulkLookupVolume($db, 'BITULOOKUP', $plantId, $batchDrum, $levelCm);
-    if ($lookup !== null) {
-        return floatval($lookup);
-    }
-
-    $calculationIdSG = getCalculationId($db, $plantId, $batchDrum, 'BITUSG');
-    $calculationIdLevel = getCalculationId($db, $plantId, $batchDrum, 'BITULEVEL');
-
-    // BITUSG is optional: without it, SG defaults to 1
-    if (!$calculationIdLevel) {
-        throw new RuntimeException("Invalid tank configuration");
-    }
-
-    $volume = getVolumeFromLevel($db, $calculationIdLevel, $level);
-
-    // Asset "Temperature (SG)" flag: Y = multiply volume by SG, otherwise level only
-    $useSg = 'N';
-    if ($asset_stmt = $db->prepare("SELECT use_sg FROM Assets WHERE id = ? AND deleted = 0 LIMIT 1")) {
-        $assetIdInt = intval($assetId);
-        $asset_stmt->bind_param("i", $assetIdInt);
-        if ($asset_stmt->execute()) {
-            $assetRow = $asset_stmt->get_result()->fetch_assoc();
-            if ($assetRow && $assetRow['use_sg'] === 'Y') {
-                $useSg = 'Y';
-            }
-        }
-        $asset_stmt->close();
-    }
-
-    if ($useSg === 'Y' && !$calculationIdSG) {
-        throw new RuntimeException("Invalid tank configuration");
-    }
-
-    if ($useSg === 'Y') {
-        $sg = getSG($db, $calculationIdSG, $temp);
-    }
-    else {
-        $sg = 1;
-    }
-
-    if ($volume === null || $sg === null) {
-        throw new RuntimeException("Calculation data missing");
-    }
-
-    return getTonnes($volume, $sg);
-}
-
-// Same as calculateLiquid.php; litres rounded to whole litres
-function bulkLiquidVolume($db, $rawMatCode, $diameter, $length, $height, $plantId, $batchDrum)
-{
-    if ($rawMatCode == 'LFFO001' || $rawMatCode == '3003/002') {
-        $type = 'LFOLOOKUP';
-    }
-    else if ($rawMatCode == 'DIE001' || $rawMatCode == '3003/001') {
-        $type = 'DIESELLOOKUP';
-    }
-    else {
-        throw new RuntimeException("Unknown raw material " . $rawMatCode);
-    }
-
-    $rate = 0;
-    if ($stmt = $db->prepare("SELECT rmu.rate FROM Raw_Mat rm LEFT JOIN Raw_Mat_UOM rmu ON rm.id = rmu.raw_mat_id WHERE rm.raw_mat_code = ? AND rm.status = 0 AND rmu.unit_id = 2 LIMIT 1")) {
-        $stmt->bind_param("s", $rawMatCode);
-        if ($stmt->execute()) {
-            $rawMat = $stmt->get_result()->fetch_assoc();
-            if ($rawMat) {
-                $rate = floatval($rawMat['rate']);
-            }
-        }
-        $stmt->close();
-    }
-    if ($rate == 0) {
-        throw new RuntimeException("Raw material rate not set for " . $rawMatCode);
-    }
-
-    $lookup = bulkLookupVolume($db, $type, $plantId, $batchDrum, (string) $height);
-    if ($lookup !== null) {
-        $volumeLitres = round(floatval($lookup));
-    }
-    else {
-        if ($diameter <= 0 || $length <= 0 || $height < 0) {
-            throw new RuntimeException("Invalid dimensions");
-        }
-        $volumeLitres = round(calculateLFOVolumeLitres($diameter, $length, $height));
-    }
-
-    $volumeKg = $volumeLitres / $rate;
-    return array('volumeLitres' => $volumeLitres, 'volumeMt' => $volumeKg / 1000);
-}
-
-// Exact level match in a preset lookup table; null when there is none
-function bulkLookupVolume($db, $type, $plantId, $batchDrum, $level)
-{
-    if (!($stmt = $db->prepare("SELECT cv.volume FROM Calculations c JOIN Calculation_Value cv ON cv.calculation_id = c.id WHERE c.type = ? AND c.plant_id = ? AND c.batch_drum = ? AND cv.level = ? AND c.deleted = 0 AND cv.deleted = 0 LIMIT 1"))) {
-        throw new RuntimeException($db->error);
-    }
-    $stmt->bind_param("ssss", $type, $plantId, $batchDrum, $level);
-    if (!$stmt->execute()) {
-        $error = $stmt->error;
-        $stmt->close();
-        throw new RuntimeException($error);
-    }
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if (!$row) {
-        return null;
-    }
-    return $row['volume'];
-}
-
-// Same query as getPreviousStockTake.php
-function bulkPreviousStockTake($db, $plantId, $batchDrum, $declarationDatetime)
-{
-    $previous = array('previous_lfo' => null, 'previous_diesel' => null);
-
-    // Minute precision, like the d-m-Y H:i value the page sends
-    $before = date('Y-m-d H:i:00', strtotime($declarationDatetime));
-    if (!($stmt = $db->prepare("SELECT lfo, diesel FROM Bitumen WHERE plant_id=? AND batch_drum=? AND status='0' AND declaration_datetime<? AND ((JSON_EXTRACT(diesel, '$.totalDiesel') IS NOT NULL AND JSON_EXTRACT(diesel, '$.totalDiesel') > 0) OR (JSON_EXTRACT(lfo, '$.totalLfo') IS NOT NULL AND JSON_EXTRACT(lfo, '$.totalLfo') > 0)) ORDER BY declaration_datetime DESC LIMIT 1"))) {
-        throw new RuntimeException($db->error);
-    }
-    $stmt->bind_param('sss', $plantId, $batchDrum, $before);
-    if (!$stmt->execute()) {
-        $stmt->close();
-        throw new RuntimeException("Something went wrong");
-    }
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if ($row) {
-        $lfo = json_decode($row['lfo'], true);
-        $diesel = json_decode($row['diesel'], true);
-        $previous['previous_lfo'] = $lfo['totalLfoLitre'] ?? 0;
-        $previous['previous_diesel'] = $diesel['totalDiesel'] ?? 0;
-    }
-    return $previous;
 }
 
 function bulkGetAsset($db, $assetId)
