@@ -37,7 +37,8 @@ if(isset($_POST['plantId'], $_POST['batchDrum'], $_POST['level'], $_POST['temp']
                 $calculationIdSG = getCalculationId($db, $plantId, $batchDrum, 'BITUSG');
                 $calculationIdLevel = getCalculationId($db, $plantId, $batchDrum, 'BITULEVEL');
                 
-                if (!$calculationIdSG || !$calculationIdLevel) {
+                // BITUSG is optional: without it, SG and TCF default to 1
+                if (!$calculationIdLevel) {
                     echo json_encode(
                         array(
                             "status" => "failed",
@@ -61,12 +62,26 @@ if(isset($_POST['plantId'], $_POST['batchDrum'], $_POST['level'], $_POST['temp']
                     $asset_stmt->close();
                 }
 
+                if ($useSg === 'Y' && !$calculationIdSG) {
+                    echo json_encode(
+                        array(
+                            "status" => "failed",
+                            "message" => "Invalid tank configuration"
+                        ));
+                    exit;
+                }
+
                 if ($useSg === 'Y') {
                     $sg = getSG($db, $calculationIdSG, $temp);
                 } else {
                     $sg = 1;
                 }
-                $tcf = getTCF($db, $calculationIdSG, $temp);
+
+                if ($calculationIdSG) {
+                    $tcf = getTCF($db, $calculationIdSG, $temp);
+                } else {
+                    $tcf = 1;
+                }
 
                 if ($volume === null || $sg === null) {
                     echo json_encode(

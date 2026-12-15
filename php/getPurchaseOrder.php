@@ -156,6 +156,7 @@ if(isset($_POST['userID'])){
                                     "raw_mat_name" => $weightRow['raw_mat_name'],
                                     "delivery_no" => $weightRow['delivery_no'] ?? '',
                                     "lorry_plate_no1" => $weightRow['lorry_plate_no1'],
+                                    "supplier_weight" => $weightRow['supplier_weight'] ?? '',
                                     "nett_weight1" => $weightRow['nett_weight1'],
                                     "created_by" => searchNamebyId($weightRow['created_by'], $db)
                                 );
