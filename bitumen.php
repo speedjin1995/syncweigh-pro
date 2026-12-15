@@ -3317,7 +3317,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 $('#addModal').find('#remarks').val(obj.message.remarks || '');
                 $('#addModal').find('#stockTakeNo').val(obj.message.stock_take_no || '');
                 var declarationDt = new Date(obj.message.declaration_datetime);
-                $('#declarationDate')[0]._flatpickr.setDate(declarationDt);
+                // Date only: with the time, a record from today is past maxDate (today 00:00) and flatpickr clears it
+                $('#declarationDate')[0]._flatpickr.setDate(new Date(declarationDt.getFullYear(), declarationDt.getMonth(), declarationDt.getDate()));
                 $('#declarationTime')[0]._flatpickr.setDate(declarationDt);
                 $('#addModal').find('#datetime').val(formatDate4(declarationDt));
 
