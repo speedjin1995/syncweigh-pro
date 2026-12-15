@@ -74,6 +74,123 @@ class WeightService
             return false;
         }
         $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+        $rows = $this->mapExportRows($stmt, $company);
+        if ($rows === false) {
+            return false;
+        }
+
+        return ['rows' => $rows, 'skipped' => count($ids) - count($rows)];
+    }
+
+    /**
+     * Complete, non-cancelled records matching the weighing screen filter bar
+     * (same conditions as php/filterWeight.php), as transfer file rows.
+     * $plants: null = all plants, otherwise only these plant codes.
+     */
+    public function exportRowsByFilter(array $filters, $company, $plants, $hideLocal)
+    {
+        $where = "status='0' AND is_cancel='N' AND is_complete='Y'";
+        $types = '';
+        $params = [];
+
+        $fromDate = $this->filterValue($filters, 'fromDate');
+        if ($fromDate !== '') {
+            $dateTime = DateTime::createFromFormat('d-m-Y', $fromDate);
+            if ($dateTime) {
+                $where .= " AND transaction_date >= ?";
+                $types .= 's';
+                $params[] = $dateTime->format('Y-m-d 00:00:00');
+            }
+        }
+
+        $toDate = $this->filterValue($filters, 'toDate');
+        if ($toDate !== '') {
+            $dateTime = DateTime::createFromFormat('d-m-Y', $toDate);
+            if ($dateTime) {
+                $where .= " AND transaction_date <= ?";
+                $types .= 's';
+                $params[] = $dateTime->format('Y-m-d 23:59:59');
+            }
+        }
+
+        // filter key => column (exact match)
+        $exactFilters = [
+            'status' => 'transaction_status',
+            'customer' => 'customer_code',
+            'invoice' => 'weight_type',
+            'batch' => 'is_complete',
+            'product' => 'product_code',
+            'rawMaterial' => 'raw_mat_code',
+            'plant' => 'plant_code',
+            'soNo' => 'purchase_order',
+            'poNo' => 'purchase_order',
+            'batchDrum' => 'batch_drum',
+        ];
+        foreach ($exactFilters as $key => $column) {
+            $value = $this->filterValue($filters, $key);
+            if ($value !== '') {
+                $where .= " AND $column = ?";
+                $types .= 's';
+                $params[] = $value;
+            }
+        }
+
+        $vehicle = $this->filterValue($filters, 'vehicle');
+        if ($vehicle !== '') {
+            $where .= " AND lorry_plate_no1 LIKE ?";
+            $types .= 's';
+            $params[] = '%' . $vehicle . '%';
+        }
+
+        if ($hideLocal) {
+            $where .= " AND transaction_status != 'Local'";
+        }
+
+        if ($plants !== null) {
+            if (count($plants) == 0) {
+                return ['rows' => [], 'skipped' => 0];
+            }
+            $where .= " AND plant_code IN (" . implode(',', array_fill(0, count($plants), '?')) . ")";
+            foreach ($plants as $plant) {
+                $types .= 's';
+                $params[] = $plant;
+            }
+        }
+
+        $stmt = $this->db->prepare("SELECT * FROM Weight WHERE $where ORDER BY transaction_date ASC");
+        if (!$stmt) {
+            return false;
+        }
+        if (count($params) > 0) {
+            $stmt->bind_param($types, ...$params);
+        }
+        $rows = $this->mapExportRows($stmt, $company);
+        if ($rows === false) {
+            return false;
+        }
+
+        return ['rows' => $rows, 'skipped' => 0];
+    }
+
+    // Filter bar sends '' or '-' for "not set"
+    private function filterValue(array $filters, $key)
+    {
+        if (!isset($filters[$key]) || !is_string($filters[$key])) {
+            return '';
+        }
+        $value = trim($filters[$key]);
+        if ($value === '-') {
+            return '';
+        }
+        return $value;
+    }
+
+    /**
+     * Runs a prepared Weight query and maps each row to a transfer file row.
+     * Closes the statement; returns false when execute fails.
+     */
+    private function mapExportRows($stmt, $company)
+    {
         if (!$stmt->execute()) {
             $stmt->close();
             return false;
@@ -121,7 +238,7 @@ class WeightService
         }
         $stmt->close();
 
-        return ['rows' => $rows, 'skipped' => count($ids) - count($rows)];
+        return $rows;
     }
 
     /**

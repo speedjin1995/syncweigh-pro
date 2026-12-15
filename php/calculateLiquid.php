@@ -44,7 +44,7 @@ if(isset($_POST['rawMatCode'], $_POST['diameter'], $_POST['length'], $_POST['hei
             $result = $calculation_stmt->get_result();
             if ($result->num_rows > 0) {
                 while ($row = $result->fetch_assoc()) {
-                    $volumeLitres = floatval($row['volume']);
+                    $volumeLitres = round(floatval($row['volume']));
                     $volumeKg = $volumeLitres / floatval($rate);
                     $volumeMt = $volumeKg / 1000;
 
@@ -63,7 +63,7 @@ if(isset($_POST['rawMatCode'], $_POST['diameter'], $_POST['length'], $_POST['hei
                     exit;
                 }
                 
-                $volumeLitres = calculateLFOVolumeLitres($diameter, $length, $height);
+                $volumeLitres = round(calculateLFOVolumeLitres($diameter, $length, $height));
                 $volumeKg = (float) $volumeLitres / $rate;
                 $volumeMt = $volumeKg / 1000;
 

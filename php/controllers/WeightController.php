@@ -11,7 +11,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  * Handles every cross-plant weighing transfer request coming through php/modules/Weight/index.php.
  * The request's "action" (query string or POST field) picks the handler:
  *
- *   export     POST ids[]   Complete records as transfer file rows (Export Weighing)
+ *   export     POST ids[] or filters[]   Complete records as transfer file rows (Export Weighing)
  *   template   GET          Blank transfer workbook with master data dropdowns (xlsx download)
  *   lists      POST         Code/name lists for the import preview dropdowns
  *   import     POST JSON    {plantCode, batchDrum, rows}; saves each row in its own transaction
@@ -79,12 +79,27 @@ class WeightController
             }
         }
 
-        if (count($ids) == 0) {
+        $company = $_SESSION['company'] ?? '';
+
+        if (count($ids) > 0) {
+            $result = $this->transfer->exportRows($ids, $company);
+        }
+        else if (isset($_POST['filters']) && is_array($_POST['filters'])) {
+            // Same scope rules as php/filterWeight.php
+            $plants = null;
+            if (!hasPermission(self::MODULE, ['view_all_plants'])) {
+                $plants = [];
+                if (isset($_SESSION['plant']) && is_array($_SESSION['plant'])) {
+                    $plants = $_SESSION['plant'];
+                }
+            }
+            $roles = $_SESSION['roles'] ?? '';
+            $hideLocal = !in_array($roles, ['ADMIN', 'SADMIN', 'MANAGER'], true);
+            $result = $this->transfer->exportRowsByFilter($_POST['filters'], $company, $plants, $hideLocal);
+        }
+        else {
             $this->jsonResponse(['status' => 'failed', 'message' => 'Please tick at least one record']);
         }
-
-        $company = $_SESSION['company'] ?? '';
-        $result = $this->transfer->exportRows($ids, $company);
         if ($result === false) {
             $this->jsonResponse(['status' => 'failed', 'message' => 'Something went wrong when reading records']);
         }
