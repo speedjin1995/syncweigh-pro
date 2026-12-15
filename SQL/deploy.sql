@@ -4362,3 +4362,8 @@ INSERT INTO `permissions` (`name`, `modules`) VALUES
 INSERT INTO `permissions` (`name`, `modules`) VALUES
 ('mass_update_so', '[\"7\"]'),
 ('mass_update_po', '[\"9\"]');
+
+-- 15/12/2026 --
+INSERT INTO `permissions` (`name`, `modules`) VALUES
+('bulk_refresh', '[\"11\"]'),
+('refresh', '[\"11\"]');
