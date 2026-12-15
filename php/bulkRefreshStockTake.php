@@ -49,7 +49,7 @@ $batchDrum = trim($_POST['batchDrum'] ?? '');
 $username = $_SESSION['username'] ?? '';
 
 ## Records in range: same plant rule as filterBitumen.php
-$sql = "SELECT * FROM Bitumen WHERE status = '0' AND declaration_datetime >= ? AND declaration_datetime <= ?";
+$sql = "SELECT Bitumen.*, Plant.name AS plant_name FROM Bitumen LEFT JOIN Plant ON Bitumen.plant_id = Plant.id WHERE Bitumen.status = '0' AND Bitumen.declaration_datetime >= ? AND Bitumen.declaration_datetime <= ?";
 $types = 'ss';
 $params = array($fromDt->format('Y-m-d H:i:00'), $toDt->format('Y-m-d H:i:59'));
 
@@ -63,7 +63,7 @@ if ($plant !== '' && $plant !== '-') {
         echo json_encode(array("status" => "failed", "message" => "You do not have permission to refresh this plant"));
         exit;
     }
-    $sql .= " AND plant_id = ?";
+    $sql .= " AND Bitumen.plant_id = ?";
     $types .= 's';
     $params[] = $plant;
 }
@@ -72,7 +72,7 @@ else if ($allowedPlants !== null) {
         echo json_encode(array("status" => "success", "refreshed" => 0));
         exit;
     }
-    $sql .= " AND plant_id IN (" . implode(',', array_fill(0, count($allowedPlants), '?')) . ")";
+    $sql .= " AND Bitumen.plant_id IN (" . implode(',', array_fill(0, count($allowedPlants), '?')) . ")";
     foreach ($allowedPlants as $allowedPlant) {
         $types .= 's';
         $params[] = $allowedPlant;
@@ -80,11 +80,11 @@ else if ($allowedPlants !== null) {
 }
 
 if ($batchDrum !== '' && $batchDrum !== '-') {
-    $sql .= " AND batch_drum = ?";
+    $sql .= " AND Bitumen.batch_drum = ?";
     $types .= 's';
     $params[] = $batchDrum;
 }
-$sql .= " ORDER BY declaration_datetime ASC, id ASC";
+$sql .= " ORDER BY Bitumen.declaration_datetime ASC, Bitumen.id ASC";
 
 if (!($stmt = $db->prepare($sql))) {
     echo json_encode(array("status" => "failed", "message" => "Something went wrong"));
@@ -114,7 +114,7 @@ foreach ($records as $record) {
     } catch (Throwable $e) {
         echo json_encode(array(
             "status" => "failed",
-            "message" => "Stopped at " . $record['stock_take_no'] . " (" . $refreshed . " / " . count($records) . " refreshed): " . $e->getMessage()
+            "message" => "Stopped at " . $record['stock_take_no'] . " - " . ($record['plant_name'] ?? $record['plant_id']) . " / " . $record['batch_drum'] . " / " . date('d-m-Y H:i', strtotime($record['declaration_datetime'])) . " (" . $refreshed . " / " . count($records) . " refreshed): " . $e->getMessage()
         ));
         exit;
     }
