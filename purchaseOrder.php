@@ -1597,6 +1597,7 @@ if (hasModulePermission('Accounting', 'Purchase Order (PO)', ['view_all_plants']
                             <th>Raw Material Name</th>
                             <th>Delivery Order No</th>
                             <th>Vehicle No</th>
+                            <th>Supplier Weight</th>
                             <th>Nett Weight</th>
                             <th>Weighted By</th>
                             <th>Action</th>
@@ -1614,6 +1615,7 @@ if (hasModulePermission('Accounting', 'Purchase Order (PO)', ['view_all_plants']
                             <td>${weights[i].raw_mat_name}</td>
                             <td>${weights[i].delivery_no}</td>
                             <td>${weights[i].lorry_plate_no1}</td>
+                            <td>${weights[i].supplier_weight} KG</td>
                             <td>${weights[i].nett_weight1} KG</td>
                             <td>${weights[i].created_by}</td>
                             <td>`;
