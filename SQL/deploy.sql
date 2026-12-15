@@ -4357,3 +4357,8 @@ DELIMITER ;
 INSERT INTO `permissions` (`name`, `modules`) VALUES
 ('export_weighing', '[\"3\",\"2\",\"5\",\"1\",\"4\"]'),
 ('import_weighing', '[\"3\",\"2\",\"5\",\"1\",\"4\"]');
+
+-- 15/12/2026 --
+INSERT INTO `permissions` (`name`, `modules`) VALUES
+('bulk_refresh', '[\"11\"]'),
+('refresh', '[\"11\"]');

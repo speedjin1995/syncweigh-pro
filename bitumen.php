@@ -192,7 +192,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                                     <?=t('upload_bom_list_code')?>
                                                                 </button>
                                                                 <?php } ?>
-                                                                <?php if (hasModulePermission('Stock Management', 'Stock Take', ['edit'])){ ?>
+                                                                <?php if (hasModulePermission('Stock Management', 'Stock Take', ['bulk_refresh'])){ ?>
                                                                 <button type="button" id="bulkRefreshBtn" class="btn btn-warning waves-effect waves-light">
                                                                     <i class="ri-refresh-line align-middle me-1"></i>
                                                                     <?=t('refresh_code')?>
@@ -255,9 +255,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     <div class="modal-header">
                         <h5 class="modal-title" id="exampleModalScrollableTitle"><?=t('add_stock_take_code')?></h5>
                         <div class="d-flex gap-2 align-items-center">
+                            <?php if (hasModulePermission('Stock Management', 'Stock Take', ['refresh'])){ ?>
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshBtn" title="<?=t('refresh_previous_tooltip_code')?>">
                                 <i class="ri-refresh-line"></i> <?=t('refresh_code')?>
                             </button>
+                            <?php } ?>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                     </div>

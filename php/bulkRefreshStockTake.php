@@ -17,7 +17,7 @@ if (!isset($_SESSION['id'])) {
     exit;
 }
 
-if (!hasModulePermission('Stock Management', 'Stock Take', ['edit'])) {
+if (!hasModulePermission('Stock Management', 'Stock Take', ['bulk_refresh'])) {
     echo json_encode(array("status" => "failed", "message" => "You do not have permission to do this"));
     exit;
 }
