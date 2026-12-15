@@ -1973,7 +1973,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#lfoTable').find('input[id^="lfoIncomingVolume"]').each(function(){
                 totalLfoIncomingVolume += parseFloat($(this).val()) || 0;
             });
-            $('#addModal').find('#lfoIncoming').val(totalLfoIncomingVolume.toFixed(2));
+            $('#addModal').find('#lfoIncoming').val(totalLfoIncomingVolume.toFixed(0));
             $('#addModal').find('#totalLfo').trigger('change');
         });
         
@@ -1999,12 +1999,12 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             // Calculate Weight MT
             if (actualLevel){
                 calculateLiquid(lfoRawMatCode, diameter, length, actualLevel, plantId, batchDrum, function(calculationData){
-                    row.find('input[id^="lfoVolume"]').val(calculationData.volume.toFixed(2));
+                    row.find('input[id^="lfoVolume"]').val(calculationData.volume.toFixed(0));
                     row.find('input[id^="lfoWeight"]').val(calculationData.volumeMt.toFixed(2));
                     $('#addModal').find('#totalLfo').trigger('change');
                 });
             } else {
-                row.find('input[id^="lfoVolume"]').val('0.00');
+                row.find('input[id^="lfoVolume"]').val('0');
                 row.find('input[id^="lfoWeight"]').val('0.00');
                 $('#addModal').find('#totalLfo').trigger('change');
             }
@@ -2032,12 +2032,12 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             // Calculate Weight MT
             if (actualLevel){
                 calculateLiquid(lfoRawMatCode, diameter, length, actualLevel, plantId, batchDrum, function(calculationData){
-                    row.find('input[id^="lfoVolume"]').val(calculationData.volume.toFixed(2));
+                    row.find('input[id^="lfoVolume"]').val(calculationData.volume.toFixed(0));
                     row.find('input[id^="lfoWeight"]').val(calculationData.volumeMt.toFixed(2));
                     $('#addModal').find('#totalLfo').trigger('change');
                 });
             } else {
-                row.find('input[id^="lfoVolume"]').val('0.00');
+                row.find('input[id^="lfoVolume"]').val('0');
                 row.find('input[id^="lfoWeight"]').val('0.00');
                 $('#addModal').find('#totalLfo').trigger('change');
             }
@@ -2074,14 +2074,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 totalWeight += weight;
             });
 
-            $('#addModal').find('#totalLfoLitre').val(totalVolume.toFixed(2));
+            $('#addModal').find('#totalLfoLitre').val(totalVolume.toFixed(0));
             $(this).val(totalWeight.toFixed(2));
             $('#addModal').find('#totalLfoMTDisplay').text(totalWeight.toFixed(2));
 
             // Calculate Usage
             // if (incomingVolume > 0){
                 var usage = previousReading + incomingVolume - totalVolume;
-                $('#addModal').find('#totalLfoUsage').val(usage.toFixed(2));
+                $('#addModal').find('#totalLfoUsage').val(usage.toFixed(0));
             // }
         });
 
@@ -2167,7 +2167,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             // Calculate Weight MT
             if (actualLevel){
                 calculateLiquid(dieselRawMatCode, diameter, length, actualLevel, plantId, batchDrum, function(calculationData){
-                    row.find('input[id^="dieselVolume"]').val(calculationData.volume.toFixed(2));
+                    row.find('input[id^="dieselVolume"]').val(calculationData.volume.toFixed(0));
                     row.find('input[id^="dieselWeight"]').val(calculationData.volumeMt.toFixed(2));
                     $('#addModal').find('#totalDiesel').trigger('change');
                 });
@@ -2184,7 +2184,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#dieselTable').find('input[id^="dieselIncomingVolume"]').each(function(){
                 totalDieselIncomingVolume += parseFloat($(this).val()) || 0;
             });
-            $('#addModal').find('#dieselIncoming').val(totalDieselIncomingVolume.toFixed(2));
+            $('#addModal').find('#dieselIncoming').val(totalDieselIncomingVolume.toFixed(0));
             $('#addModal').find('#totalDiesel').trigger('change');
         });
 
@@ -2210,7 +2210,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             // Calculate Weight MT
             if (actualLevel){
                 calculateLiquid(dieselRawMatCode, diameter, length, actualLevel, plantId, batchDrum, function(calculationData){
-                    row.find('input[id^="dieselVolume"]').val(calculationData.volume.toFixed(2));
+                    row.find('input[id^="dieselVolume"]').val(calculationData.volume.toFixed(0));
                     row.find('input[id^="dieselWeight"]').val(calculationData.volumeMt.toFixed(2));
                     $('#addModal').find('#totalDiesel').trigger('change');
                 });
@@ -2252,8 +2252,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 usage = previousReading + incoming - totalWeight;
             //}
 
-            $('#addModal').find('#totalDieselUsage').val(usage.toFixed(2));
-            $(this).val(totalWeight.toFixed(2));
+            $('#addModal').find('#totalDieselUsage').val(usage.toFixed(0));
+            $(this).val(totalWeight.toFixed(0));
             $('#addModal').find('#otherDieselTotalTransportUsage').trigger('change');
         });
 
@@ -3324,7 +3324,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 usedCodes[code] = true;
             }
 
-            $(this).closest('.details').find('input[id^="lfoIncomingVolume"]').val(volume.toFixed(2));
+            $(this).closest('.details').find('input[id^="lfoIncomingVolume"]').val(volume.toFixed(0));
         });
 
         // Refresh header total and usage
@@ -3340,8 +3340,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 var obj = JSON.parse(data);
                 if(obj.status === 'success'){
                     var bitumenIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.bitumenIncoming || 0).toFixed(2) + ' MT (' + MSG.pulled_from_purchase_code + ')';
-                    var lfoIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.lfoIncoming || 0).toFixed(2) + ' L (' + MSG.pulled_from_purchase_code + ')';
-                    var dieselIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.dieselIncoming || 0).toFixed(2) + ' L (' + MSG.pulled_from_purchase_code + ')';
+                    var lfoIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.lfoIncoming || 0).toFixed(0) + ' L (' + MSG.pulled_from_purchase_code + ')';
+                    var dieselIncomingTooltipText = MSG.total_incoming_weight_code + ': ' + parseFloat(obj.message.dieselIncoming || 0).toFixed(0) + ' L (' + MSG.pulled_from_purchase_code + ')';
                     
                     $('#bitumenIncomingTooltip').tooltip('dispose').attr('title', bitumenIncomingTooltipText).tooltip();
                     $('#lfoIncomingTooltip').tooltip('dispose').attr('title', lfoIncomingTooltipText).tooltip();
