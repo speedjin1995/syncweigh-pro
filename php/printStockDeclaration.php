@@ -227,7 +227,7 @@ if(isset($_GET['id'])){
 
                                     $html .= '
                                         <tr>
-                                            <td>'.htmlspecialchars($productName).'</td>
+                                            <td>'.htmlspecialchars($productCode.' - '.$productName).'</td>
                                             <td></td>
                                             <td>'.number_format($bitumenRawMatPercentage*100, 2).'%</td>
                                             <td>=B'.$rowNum.'*C'.$rowNum.'</td>
@@ -390,7 +390,7 @@ if(isset($_GET['id'])){
 
                                     $html .= '
                                         <tr>
-                                            <td>'.htmlspecialchars($productName).'</td>
+                                            <td>'.htmlspecialchars($productCode.' - '.$productName).'</td>
                                             <td style="mso-number-format:\'0\.00\'">'.round($productNettWeight, 2).'</td>
                                             <td>'.number_format($bitumenRawMatPercentage*100, 2).'%</td>
                                             <td>'.$bitumenCol.'</td>
