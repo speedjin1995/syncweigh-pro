@@ -81,11 +81,6 @@
                     <a href="index.php" class="nav-link"><b><i class="mdi mdi-weight"></i><span><?=t('weighing_code')?></span></b></a>
                 </li>
                 <?php endif; ?>
-
-                <li class="nav-item">
-                    <a href="faq.html" class="nav-link"><b><i class="ri-question-answer-line"></i><span>FAQ</span></b></a>
-                </li>
-
                 
                 <!-- <li class="nav-item">
                     <a class="nav-link menu-link" href="#sidebarDashboards" data-bs-toggle="collapse" role="button"
@@ -403,6 +398,9 @@
     <div class="sidebar-bottom-tabs" style="position: absolute; bottom: 0; left: 0; right: 0; background: inherit; border-top: 1px solid rgba(255,255,255,0.1); padding: 10px 0;">
         <div class="container-fluid">
             <ul class="navbar-nav">
+                <li class="nav-item">
+                    <a href="faq.html" class="nav-link"><b><i class="ri-question-answer-line"></i><span>FAQ</span></b></a>
+                </li>
                 <?php if(!empty($sopLink)) {?>
                     <li class="nav-item">
                         <a href="<?=$sopLink?>" target="_blank" class="nav-link"><b><i class="ri-file-list-line"></i> <span><?=t('sop_code')?></span></b></a>
