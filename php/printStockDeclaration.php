@@ -28,6 +28,7 @@ if(isset($_GET['id'])){
                 $plantCode = $row['plant_code'];
                 $plant = searchPlantById($row['plant_id'], $db);
                 $batchDrum = $row['batch_drum'];
+                $productionQty = $row['production_qty'] ?? 0;
                 $declarationDate = !empty($row['declaration_datetime']) ? date('Y-m-d', strtotime($row['declaration_datetime'])) : null;
 
                 if (empty($declarationDate)){
@@ -604,7 +605,7 @@ if(isset($_GET['id'])){
                             <table>
                                 <tr>
                                     <td colspan="2" class="left"><b>Plant Production :</b></td>
-                                    <td></td>
+                                    <td>'.number_format($productionQty, 2).'</td>
                                 </tr>
                                 <tr>
                                     <td colspan="2" class="left"><b>Weighbridge weight :</b></td>
