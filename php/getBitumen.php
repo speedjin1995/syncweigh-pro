@@ -262,6 +262,7 @@ if(isset($_POST['userID'])){
                 $message['batch_drum'] = $row['batch_drum'];
                 $message['remarks'] = $row['remarks'];
                 $message['stock_take_no'] = $row['stock_take_no'];
+                $message['production_qty'] = $row['production_qty'];
                 $message['declaration_datetime'] = $row['declaration_datetime'];
             }
             

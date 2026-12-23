@@ -90,6 +90,7 @@ while($row = mysqli_fetch_assoc($empRecords)) {
     "plant"=>$row['plant'],
     "batch_drum"=>$row['batch_drum'],
     "remarks"=>$row['remarks'],
+    "production_qty"=>$row['production_qty'] ?? 0,
     "totalSixtySeventy"=>$totalSixtySeventy,
     "totalTemperature"=>$totalTemperature,
     "totalLevel"=>$totalLevel,

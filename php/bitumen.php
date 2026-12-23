@@ -43,6 +43,12 @@ if (empty($_POST["remarks"])) {
     $remarks = trim($_POST["remarks"]);
 }
 
+if (empty($_POST["productionQty"])) {
+    $productionQty = null;
+} else {
+    $productionQty = trim($_POST["productionQty"]);
+}
+
 if (empty($_POST["datetime"])) {
     $declarationDatetime = null;
 } else {
@@ -809,8 +815,8 @@ if(!empty($bitumenId)){
         exit;
     }
 
-    if ($update_stmt = $db->prepare("UPDATE Bitumen SET `60/70`=?, `pg76`=?, `lfo`=?, `diesel`=?, `other_diesel`=?, `hotoil`=?, `fibre`=?, `data`=?, `declaration_datetime`=?, `plant_id`=?, `plant_code`=?, `batch_drum`=?, `remarks`=?, modified_by=? WHERE id=?")) {
-        $update_stmt->bind_param('sssssssssssssss', $sixtySeventyData, $pg76Data, $lfoData, $dieselData, $otherDieselData, $hotoilData, $fibreData, $data, $declarationDatetime, $plant, $plantCode, $batchDrum, $remarks, $username, $bitumenId);
+    if ($update_stmt = $db->prepare("UPDATE Bitumen SET `60/70`=?, `pg76`=?, `lfo`=?, `diesel`=?, `other_diesel`=?, `hotoil`=?, `fibre`=?, `data`=?, `production_qty`=?, `declaration_datetime`=?, `plant_id`=?, `plant_code`=?, `batch_drum`=?, `remarks`=?, modified_by=? WHERE id=?")) {
+        $update_stmt->bind_param('ssssssssssssssss', $sixtySeventyData, $pg76Data, $lfoData, $dieselData, $otherDieselData, $hotoilData, $fibreData, $data, $productionQty, $declarationDatetime, $plant, $plantCode, $batchDrum, $remarks, $username, $bitumenId);
 
         // Execute the prepared query.
         if (! $update_stmt->execute()) {
@@ -876,8 +882,8 @@ else
 
     $stockTakeNo = $plantCode . '/ST-' . ($batchDrum == 'Drum' ? 'D' : 'B') . '-' . str_pad($curcount, 5, '0', STR_PAD_LEFT);
 
-    if ($insert_stmt = $db->prepare("INSERT INTO Bitumen (`stock_take_no`, `60/70`, `pg76`, `lfo`, `diesel`, `other_diesel`, `hotoil`, `fibre`, `data`, `declaration_datetime`, `plant_id`, `plant_code`, `batch_drum`, `remarks`, `created_by`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-        $insert_stmt->bind_param('sssssssssssssss', $stockTakeNo, $sixtySeventyData, $pg76Data, $lfoData, $dieselData, $otherDieselData, $hotoilData, $fibreData, $data, $declarationDatetime, $plant, $plantCode, $batchDrum, $remarks, $username);
+    if ($insert_stmt = $db->prepare("INSERT INTO Bitumen (`stock_take_no`, `60/70`, `pg76`, `lfo`, `diesel`, `other_diesel`, `hotoil`, `fibre`, `data`, production_qty,  `declaration_datetime`, `plant_id`, `plant_code`, `batch_drum`, `remarks`, `created_by`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+        $insert_stmt->bind_param('ssssssssssssssss', $stockTakeNo, $sixtySeventyData, $pg76Data, $lfoData, $dieselData, $otherDieselData, $hotoilData, $fibreData, $data, $productionQty, $declarationDatetime, $plant, $plantCode, $batchDrum, $remarks, $username);
 
         // Execute the prepared query.
         if (! $insert_stmt->execute()) {

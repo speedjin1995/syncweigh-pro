@@ -316,6 +316,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                         </div>
                                                     </div>
                                                 </div>
+                                                <div class="col-lg-4 col-md-6 mb-3">
+                                                    <div class="row">
+                                                        <label for="productionQty" class="col-12 col-form-label"><?=t('production_qty_code')?> <span class="text-danger">*</span></label>
+                                                        <div class="col-12">
+                                                            <input type="number" class="form-control" id="productionQty" name="productionQty" required>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                                 <div class="col-12 mb-3">
                                                     <label for="remarks" class="col-form-label"><?=t('remarks_code')?></label>
                                                     <textarea class="form-control" id="remarks" name="remarks" rows="2"></textarea>
@@ -1532,6 +1540,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#addModal').find('#batchDrum').val("").trigger('change');
             $('#addModal').find('#remarks').val('');
             $('#addModal').find('#stockTakeNo').val('');
+            $('#addModal').find('#productionQty').val('');
             // Refresh max so a page left open past midnight allows the new day
             $('#declarationDate')[0]._flatpickr.set('maxDate', new Date());
             $('#declarationDate')[0]._flatpickr.setDate(today);
@@ -3316,6 +3325,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 $('#addModal').find('#batchDrum').val(obj.message.batch_drum).select2('destroy').select2();
                 $('#addModal').find('#remarks').val(obj.message.remarks || '');
                 $('#addModal').find('#stockTakeNo').val(obj.message.stock_take_no || '');
+                $('#addModal').find('#productionQty').val(obj.message.production_qty || '');
                 var declarationDt = new Date(obj.message.declaration_datetime);
                 // Date only: with the time, a record from today is past maxDate (today 00:00) and flatpickr clears it
                 $('#declarationDate')[0]._flatpickr.setDate(new Date(declarationDt.getFullYear(), declarationDt.getMonth(), declarationDt.getDate()));

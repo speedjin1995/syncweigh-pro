@@ -4362,3 +4362,43 @@ INSERT INTO `permissions` (`name`, `modules`) VALUES
 INSERT INTO `permissions` (`name`, `modules`) VALUES
 ('bulk_refresh', '[\"11\"]'),
 ('refresh', '[\"11\"]');
+
+-- 23/12/2026 --
+ALTER TABLE `Bitumen` ADD `production_qty` VARCHAR(50) NULL AFTER `data`;
+ALTER TABLE `Bitumen_Log` ADD `production_qty` VARCHAR(50) NULL AFTER `data`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_BITUMEN` AFTER INSERT ON `Bitumen`
+FOR EACH ROW 
+INSERT INTO Bitumen_Log (
+    bitumen_id, stock_take_no, `60/70`, pg76, crmb, lfo, diesel, hotoil, other_diesel, fibre, data, production_qty, declaration_datetime, plant_id, plant_code, batch_drum, remarks, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.stock_take_no, NEW.`60/70`, NEW.pg76, NEW.crmb, NEW.lfo, NEW.diesel, NEW.hotoil, NEW.other_diesel, NEW.fibre, NEW.data, NEW.production_qty, NEW.declaration_datetime, NEW.plant_id, NEW.plant_code, NEW.batch_drum, NEW.remarks, 1, NEW.created_by, NEW.created_datetime
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_BITUMEN` BEFORE UPDATE ON `Bitumen`
+ FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if deleted = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Bitumen_Log table
+    INSERT INTO Bitumen_Log (
+        bitumen_id, stock_take_no, `60/70`, pg76, crmb, lfo, diesel, hotoil, other_diesel, fibre, data, production_qty, declaration_datetime, plant_id, plant_code, batch_drum, remarks, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.stock_take_no, NEW.`60/70`, NEW.pg76, NEW.crmb, NEW.lfo, NEW.diesel, NEW.hotoil, NEW.other_diesel, NEW.fibre, NEW.data, NEW.production_qty, NEW.declaration_datetime, NEW.plant_id, NEW.plant_code, NEW.batch_drum, NEW.remarks, action_value, NEW.modified_by, NEW.modified_datetime
+    );
+END
+$$
+DELIMITER ;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('production_qty_code', 'Production Quantity', '生产数量', 'Kuantiti Produksi', 'உற்பத்தி அளவு');
