@@ -1383,6 +1383,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         var toDateI = $('#toDateSearch').val();
         var statusI = $('#statusSearch').val() ? $('#statusSearch').val() : '';
         var customerNoI = $('#customerNoSearch').val() ? $('#customerNoSearch').val() : '';
+        var supplierNoI = $('#supplierSearch').val() ? $('#supplierSearch').val() : '';
         var vehicleNoI = $('#vehicleNo').val() ? $('#vehicleNo').val() : '';
         var invoiceNoI = $('#invoiceNoSearch').val() ? $('#invoiceNoSearch').val() : '';
         var batchNoI = $('#batchNoSearch').val() ? $('#batchNoSearch').val() : '';
@@ -1417,6 +1418,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                     toDate: toDateI,
                     status: statusI,
                     customer: customerNoI,
+                    supplier: supplierNoI,
                     vehicle: vehicleNoI,
                     invoice: invoiceNoI,
                     batch: batchNoI,
