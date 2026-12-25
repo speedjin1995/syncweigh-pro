@@ -1586,12 +1586,13 @@ if(isset($_POST["file"])){
                                                 <th>NETT <br>(MT)</th>
                                                 <th>IS CANCEL</th>
                                                 <th>CANCEL <br>REASON</th>
+                                                <th>CANCEL BY</th>
                                             </tr>
                                         </thead>
                                         <tbody>';
 
                     if (count($rows) == 0) {
-                            $message .= '<tr style="text-align:center; font-size: 8px;"><td colspan="15">No records found</td></tr>';
+                        $message .= '<tr style="text-align:center; font-size: 8px;"><td colspan="16">No records found</td></tr>';
                     }
 
                     $noCount = 0;
@@ -1617,6 +1618,7 @@ if(isset($_POST["file"])){
                                 <td>' . number_format((float)$row['nett_weight1']/1000, 2) . '</td>
                                 <td>' . $row['is_cancel'] . '</td>
                                 <td>' . $row['cancelled_reason'] . '</td>
+                                <td>' . htmlspecialchars($row['modified_by'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>
                             </tr>';
                     }
 
@@ -1788,12 +1790,13 @@ if(isset($_POST["file"])){
                                                 <th>NETT <br>(MT)</th>
                                                 <th>IS EDITED</th>
                                                 <th>EDIT <br>REASON</th>
+                                                <th>EDITED BY</th>
                                             </tr>
                                         </thead>
                                         <tbody>';
 
                     if (count($rows) == 0) {
-                            $message .= '<tr style="text-align:center; font-size: 8px;"><td colspan="15">No records found</td></tr>';
+                        $message .= '<tr style="text-align:center; font-size: 8px;"><td colspan="16">No records found</td></tr>';
                     }
 
                     $noCount = 0;
@@ -1819,6 +1822,7 @@ if(isset($_POST["file"])){
                                 <td>' . number_format((float)$row['nett_weight1']/1000, 2) . '</td>
                                 <td>' . ($row['is_edit'] ?? '') . '</td>
                                 <td>' . ($row['edit_reason'] ?? '') . '</td>
+                                <td>' . htmlspecialchars($row['modified_by'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>
                             </tr>';
                     }
 

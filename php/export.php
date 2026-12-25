@@ -253,14 +253,14 @@ if ($isCancelReport) {
     $fields = ['NO', 'TRANSACTION ID', 'TRANSACTION DATE', 'LORRY NO.',
         $isSalesReport ? 'CUSTOMER' : 'SUPPLIER', $isSalesReport ? 'PRODUCT' : 'RAW MATERIAL',
         'EXQ/DEL', 'BATCH/DRUM', 'PO NO.', 'DO NO.', 'INCOMING (MT)', 'OUTGOING (MT)', 'NETT (MT)',
-        'IS CANCEL', 'CANCEL REASON'];
+        'IS CANCEL', 'CANCEL REASON', 'CANCEL BY'];
 }
 else if ($isAmendReport) {
     $sheetName = 'Edited Records';
     $fields = ['NO', 'TRANSACTION ID', 'TRANSACTION DATE', 'LORRY NO.',
         $isSalesReport ? 'CUSTOMER' : 'SUPPLIER', $isSalesReport ? 'PRODUCT' : 'RAW MATERIAL',
         'EXQ/DEL', 'BATCH/DRUM', 'PO NO.', 'DO NO.', 'INCOMING (MT)', 'OUTGOING (MT)', 'NETT (MT)',
-        'IS EDITED', 'EDIT REASON'];
+        'IS EDITED', 'EDIT REASON', 'EDITED BY'];
 }
 else if (!hasModulePermission('Report', $reportStatus, ['include_price'])){
     if ($reportStatus == 'Sales'){
@@ -371,6 +371,7 @@ if($query->num_rows > 0){
                     $lineData[] = $row['is_edit'] ?? '';
                     $lineData[] = $row['edit_reason'] ?? '';
                 }
+                $lineData[] = $row['modified_by'] ?? '';
                 $sheetLines[] = $lineData;
                 continue;
             }
