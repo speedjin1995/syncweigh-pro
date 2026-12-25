@@ -6,9 +6,7 @@ require_once 'requires/permissions.php';
 $plantId = $_SESSION['plant'];
 
 $searchQuery = "";
-// Cancellation & Amendment report: cancelled records filter on transaction date, edited records on tare date (same as the report screen)
-$cancelDateQuery = "";
-$editDateQuery = "";
+// Cancellation report filters on transaction date, every other report (Amendment included) on tare date
 if(isset($_POST['fromDate']) && $_POST['fromDate'] != null && $_POST['fromDate'] != ''){
     $dateTime = DateTime::createFromFormat('d-m-Y H:i', $_POST['fromDate']);
     $formatted_date = $dateTime->format('Y-m-d H:i:00');
@@ -16,8 +14,7 @@ if(isset($_POST['fromDate']) && $_POST['fromDate'] != null && $_POST['fromDate']
     
     if($_POST['reportType'] == 'CANCEL'){
         if($_POST["file"] == 'weight'){
-            $cancelDateQuery .= " and Weight.transaction_date >= '".$formatted_date."'";
-            $editDateQuery .= " and Weight.tare_weight1_date >= '".$formatted_date."'";
+            $searchQuery .= " and Weight.transaction_date >= '".$formatted_date."'";
         }
         else{
             $searchQuery .= " and count.transaction_date >= '".$formatted_date."'";
@@ -40,8 +37,7 @@ if(isset($_POST['toDate']) && $_POST['toDate'] != null && $_POST['toDate'] != ''
     
     if($_POST['reportType'] == 'CANCEL'){
         if($_POST["file"] == 'weight'){
-            $cancelDateQuery .= " and Weight.transaction_date <= '".$formatted_date."'";
-            $editDateQuery .= " and Weight.tare_weight1_date <= '".$formatted_date."'";
+            $searchQuery .= " and Weight.transaction_date <= '".$formatted_date."'";
         }
         else{
             $searchQuery .= " and count.transaction_date <= '".$formatted_date."'";
@@ -379,7 +375,7 @@ if(isset($_POST["file"])){
                                                     $transactionDate = date("d-m-Y", strtotime($row['transaction_date']));
                                                     $productWeight = number_format($row['product_weight']/1000, 2);
                                                     $transportWeight = number_format($row['transport_weight']/1000, 2);
-                                                    $totalPrice = number_format($row['total_price'], 2);
+                                                    $totalPrice = number_format((float)$row['total_price'], 2);
 
                                                     $totalRecords += $row['total_records'];
                                                     $totalProductWeight += $row['product_weight']/1000;
@@ -614,7 +610,7 @@ if(isset($_POST["file"])){
                                             if ($_SESSION["roles"] == 'NORMAL') {
                                                 $totalPrice = number_format(0, 2);
                                             }else{
-                                                $totalPrice = number_format($row['total_price'], 2);
+                                                $totalPrice = number_format((float)$row['total_price'], 2);
                                             }
 
                                             $premixTotalRecords += $row['total_records'];
@@ -659,7 +655,7 @@ if(isset($_POST["file"])){
                                             if ($_SESSION["roles"] == 'NORMAL') {
                                                 $totalPrice = number_format(0, 2);
                                             }else{
-                                                $totalPrice = number_format($row['total_price'], 2);
+                                                $totalPrice = number_format((float)$row['total_price'], 2);
                                             }
 
                                             $othersTotalRecords += $row['total_records'];
@@ -1116,8 +1112,8 @@ if(isset($_POST["file"])){
 
                                                     if (hasModulePermission('Report', $reportStatus, ['include_price'])){
                                                         $message .= '
-                                                            <td>' . number_format($row['unit_price'], 2) . '</td>
-                                                            <td>' . number_format($row['total_price'], 2) . '</td>
+                                                            <td>' . number_format((float)$row['unit_price'], 2) . '</td>
+                                                            <td>' . number_format((float)$row['total_price'], 2) . '</td>
                                                         ';
                                                     }
 
@@ -1401,8 +1397,8 @@ if(isset($_POST["file"])){
 
                                                 if (hasModulePermission('Report', $reportStatus, ['include_price'])){
                                                     $message .= '
-                                                        <td>' . number_format($row['unit_price'], 2) . '</td>
-                                                        <td>' . number_format($row['total_price'], 2) . '</td>
+                                                        <td>' . number_format((float)$row['unit_price'], 2) . '</td>
+                                                        <td>' . number_format((float)$row['total_price'], 2) . '</td>
                                                     ';
                                                 }
                                                 $message .= '
@@ -1451,11 +1447,13 @@ if(isset($_POST["file"])){
             }          
         }
         else if ($_POST['reportType'] == 'CANCEL') {
+            $typeQuery = "is_cancel = 'Y'";
+
             if ($isMulti == 'Y'){
                 $id = $_POST['id'];
-                $sql = "select * from Weight WHERE id IN ($id) AND (is_cancel = 'Y' OR is_edit = 'Y') ORDER BY delivery_no ASC";
+                $sql = "select * from Weight WHERE id IN ($id) AND ".$typeQuery." ORDER BY delivery_no ASC";
             }else{
-                $sql = "select * from Weight WHERE ((is_cancel = 'Y'".$cancelDateQuery.") OR (is_edit = 'Y' AND is_complete = 'Y' AND is_cancel <> 'Y'".$editDateQuery."))".$searchQuery.' ORDER BY delivery_no ASC';
+                $sql = "select * from Weight WHERE ".$typeQuery.$searchQuery.' ORDER BY delivery_no ASC';
             }
 
             if ($select_stmt = $db->prepare($sql)) {
@@ -1465,11 +1463,11 @@ if(isset($_POST["file"])){
                         array(
                             "status" => "failed",
                             "message" => "Something went wrong"
-                        )); 
+                        ));
                 }
                 else{
                     $result = $select_stmt->get_result();
-    
+
                     $message = '<html>
                                 <head>
                                     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -1485,8 +1483,8 @@ if(isset($_POST["file"])){
                                             #printButton {
                                                 display: none;
                                             }
-                                        } 
-                                        
+                                        }
+
                                         .print-button {
                                             position: fixed;
                                             bottom: 20px;
@@ -1507,51 +1505,51 @@ if(isset($_POST["file"])){
                                             align-items: center;
                                             gap: 8px;
                                         }
-                                        
+
                                         .print-button:hover {
                                             background: #0056b3;
                                             transform: translateX(-50%);
                                             box-shadow: 0 6px 16px rgba(0, 123, 255, 0.4);
                                         }
-                                        
+
                                         .print-button:active {
                                             transform: translateY(0);
                                         }
-                                                
+
                                         table {
                                             width: 100%;
                                             border-collapse: collapse;
-                                            
-                                        } 
-                                        
+
+                                        }
+
                                         .table th, .table td {
                                             padding: 0.70rem;
                                             vertical-align: top;
                                             border-top: 1px solid #dee2e6;
-                                            
-                                        } 
-                                        
+
+                                        }
+
                                         .table-bordered {
                                             border: 1px solid #000000;
-                                            
-                                        } 
-                                        
+
+                                        }
+
                                         .table-bordered th, .table-bordered td {
                                             border: 1px solid #000000;
                                             font-family: sans-serif;
                                             font-size: 12px;
-                                            
-                                        } 
-                                        
+
+                                        }
+
                                         .row {
                                             display: flex;
                                             flex-wrap: wrap;
                                             margin-top: 20px;
                                             margin-right: -15px;
                                             margin-left: -15px;
-                                            
-                                        } 
-                                        
+
+                                        }
+
                                         .col-md-4{
                                             position: relative;
                                             width: 33.333333%;
@@ -1565,22 +1563,11 @@ if(isset($_POST["file"])){
                                     </button>
                                     ';
 
-                    // Split the records into a cancelled section and an edited (amended) section
-                    $cancelledRows = array();
-                    $editedRows = array();
-                    while ($row = $result->fetch_assoc()) {
-                        if ($row['is_cancel'] == 'Y') {
-                            $cancelledRows[] = $row;
-                        }
-                        else if (($row['is_edit'] ?? '') == 'Y') {
-                            $editedRows[] = $row;
-                        }
-                    }
+                    $rows = $result->fetch_all(MYSQLI_ASSOC);
 
                     // Sales and Public records hold customer / product, Purchase records hold supplier / raw material
                     $isSalesReport = ($_POST['status'] == 'Sales' || $_POST['status'] == 'Local');
-                    $buildSection = function ($title, $rows, $isCancelSection) use ($isSalesReport) {
-                        $section = '<h4 style="font-family: sans-serif; margin: 20px 0 8px 0;">' . $title . ' (' . count($rows) . ')</h4>
+                    $message .= '<h4 style="font-family: sans-serif; margin: 20px 0 8px 0;">CANCELLED RECORDS (' . count($rows) . ')</h4>
                                     <table style="width:100%;">
                                         <thead>
                                             <tr style="font-size: 9px;">
@@ -1597,26 +1584,26 @@ if(isset($_POST["file"])){
                                                 <th>INCOMING <br>(MT)</th>
                                                 <th>OUTGOING <br>(MT)</th>
                                                 <th>NETT <br>(MT)</th>
-                                                <th>' . ($isCancelSection ? 'IS CANCEL' : 'IS EDITED') . '</th>
-                                                <th>' . ($isCancelSection ? 'CANCEL <br>REASON' : 'EDIT <br>REASON') . '</th>
+                                                <th>IS CANCEL</th>
+                                                <th>CANCEL <br>REASON</th>
                                             </tr>
                                         </thead>
                                         <tbody>';
 
-                        if (count($rows) == 0) {
-                            $section .= '<tr style="text-align:center; font-size: 8px;"><td colspan="15">No records found</td></tr>';
-                        }
+                    if (count($rows) == 0) {
+                            $message .= '<tr style="text-align:center; font-size: 8px;"><td colspan="15">No records found</td></tr>';
+                    }
 
-                        $noCount = 0;
-                        foreach ($rows as $row) {
+                    $noCount = 0;
+                    foreach ($rows as $row) {
                             $noCount++;
                             $transactionDate =  new DateTime($row['transaction_date']);
                             $formattedtransactionDate = $transactionDate->format('d/m/Y');
                             $exDel = ($row['ex_del'] == 'EX' ? 'E' : 'D');
 
-                            $section .= '<tr style="text-align:center; font-size: 8px;">
+                            $message .= '<tr style="text-align:center; font-size: 8px;">
                                 <td>' . $noCount . '</td>
-                                <td>' . $row['transaction_id'] . ($isCancelSection && ($row['is_edit'] ?? '') == 'Y' ? '<br><i style="color:#dc3545;">(Edited)</i>' : '') . '</td>
+                                <td>' . $row['transaction_id'] . (($row['is_edit'] ?? '') == 'Y' ? '<br><i style="color:#dc3545;">(Edited)</i>' : '') . '</td>
                                 <td>' . $formattedtransactionDate . '</td>
                                 <td>' . $row['lorry_plate_no1'] . '</td>
                                 <td>' . ($isSalesReport ? $row['customer_name'] : $row['supplier_name']) . '</td>
@@ -1625,28 +1612,23 @@ if(isset($_POST["file"])){
                                 <td>' . $row['batch_drum'] . '</td>
                                 <td>' . $row['purchase_order'] . '</td>
                                 <td>' . $row['delivery_no'] . '</td>
-                                <td>' . number_format($row['gross_weight1']/1000, 2) . '</td>
-                                <td>' . number_format($row['tare_weight1']/1000, 2) . '</td>
-                                <td>' . number_format($row['nett_weight1']/1000, 2) . '</td>
-                                <td>' . ($isCancelSection ? $row['is_cancel'] : ($row['is_edit'] ?? '')) . '</td>
-                                <td>' . ($isCancelSection ? $row['cancelled_reason'] : ($row['edit_reason'] ?? '')) . '</td>
+                                <td>' . number_format((float)$row['gross_weight1']/1000, 2) . '</td>
+                                <td>' . number_format((float)$row['tare_weight1']/1000, 2) . '</td>
+                                <td>' . number_format((float)$row['nett_weight1']/1000, 2) . '</td>
+                                <td>' . $row['is_cancel'] . '</td>
+                                <td>' . $row['cancelled_reason'] . '</td>
                             </tr>';
-                        }
+                    }
 
-                        $section .= '
+                    $message .= '
                                         </tbody>
                                     </table>';
 
-                        return $section;
-                    };
-
-                    $message .= $buildSection('CANCELLED RECORDS', $cancelledRows, true);
-                    $message .= $buildSection('EDITED RECORDS', $editedRows, false);
 
                     $message .= '
                                 </body>
                             </html>';
-    
+
                     echo json_encode(
                         array(
                             "status" => "success",
@@ -1662,7 +1644,209 @@ if(isset($_POST["file"])){
                         "status" => "failed",
                         "message" => "Something Goes Wrong"
                     ));
-            }          
+            }
+        }
+        else if ($_POST['reportType'] == 'AMEND') {
+            $typeQuery = "is_edit = 'Y' AND is_cancel <> 'Y'";
+
+            if ($isMulti == 'Y'){
+                $id = $_POST['id'];
+                $sql = "select * from Weight WHERE id IN ($id) AND ".$typeQuery." ORDER BY delivery_no ASC";
+            }else{
+                $typeQuery .= " AND is_complete = 'Y'";
+
+                $sql = "select * from Weight WHERE ".$typeQuery.$searchQuery.' ORDER BY delivery_no ASC';
+            }
+
+            if ($select_stmt = $db->prepare($sql)) {
+                // Execute the prepared query.
+                if (! $select_stmt->execute()) {
+                    echo json_encode(
+                        array(
+                            "status" => "failed",
+                            "message" => "Something went wrong"
+                        ));
+                }
+                else{
+                    $result = $select_stmt->get_result();
+
+                    $message = '<html>
+                                <head>
+                                    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+                                    <style>
+                                        @media print {
+                                            @page {
+                                                margin-left: 0.5in;
+                                                margin-right: 0.5in;
+                                                margin-top: 0.1in;
+                                                margin-bottom: 0.1in;
+                                            }
+
+                                            #printButton {
+                                                display: none;
+                                            }
+                                        }
+
+                                        .print-button {
+                                            position: fixed;
+                                            bottom: 20px;
+                                            left: 50%;
+                                            transform: translateX(-50%);
+                                            background: #007bff;
+                                            color: white;
+                                            border: none;
+                                            padding: 12px 20px;
+                                            border-radius: 50px;
+                                            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+                                            cursor: pointer;
+                                            font-size: 14px;
+                                            font-weight: 500;
+                                            z-index: 1000;
+                                            transition: all 0.3s ease;
+                                            display: flex;
+                                            align-items: center;
+                                            gap: 8px;
+                                        }
+
+                                        .print-button:hover {
+                                            background: #0056b3;
+                                            transform: translateX(-50%);
+                                            box-shadow: 0 6px 16px rgba(0, 123, 255, 0.4);
+                                        }
+
+                                        .print-button:active {
+                                            transform: translateY(0);
+                                        }
+
+                                        table {
+                                            width: 100%;
+                                            border-collapse: collapse;
+
+                                        }
+
+                                        .table th, .table td {
+                                            padding: 0.70rem;
+                                            vertical-align: top;
+                                            border-top: 1px solid #dee2e6;
+
+                                        }
+
+                                        .table-bordered {
+                                            border: 1px solid #000000;
+
+                                        }
+
+                                        .table-bordered th, .table-bordered td {
+                                            border: 1px solid #000000;
+                                            font-family: sans-serif;
+                                            font-size: 12px;
+
+                                        }
+
+                                        .row {
+                                            display: flex;
+                                            flex-wrap: wrap;
+                                            margin-top: 20px;
+                                            margin-right: -15px;
+                                            margin-left: -15px;
+
+                                        }
+
+                                        .col-md-4{
+                                            position: relative;
+                                            width: 33.333333%;
+                                        }
+                                    </style>
+                                </head>
+                                <body>
+                                    <button id="printButton" class="print-button" onclick="window.print()">
+                                        <i class="fas fa-print"></i>
+                                        Print Report
+                                    </button>
+                                    ';
+
+                    $rows = $result->fetch_all(MYSQLI_ASSOC);
+
+                    // Sales and Public records hold customer / product, Purchase records hold supplier / raw material
+                    $isSalesReport = ($_POST['status'] == 'Sales' || $_POST['status'] == 'Local');
+                    $message .= '<h4 style="font-family: sans-serif; margin: 20px 0 8px 0;">EDITED RECORDS (' . count($rows) . ')</h4>
+                                    <table style="width:100%;">
+                                        <thead>
+                                            <tr style="font-size: 9px;">
+                                                <th>NO</th>
+                                                <th>TRANSACTION <br>ID</th>
+                                                <th>TRANSACTION <br>DATE</th>
+                                                <th>LORRY <br>NO.</th>
+                                                <th>' . ($isSalesReport ? 'CUSTOMER' : 'SUPPLIER') . '</th>
+                                                <th>' . ($isSalesReport ? 'PRODUCT' : 'RAW MATERIAL') . '</th>
+                                                <th>EXQ/DEL</th>
+                                                <th>BATCH/DRUM</th>
+                                                <th>PO NO.</th>
+                                                <th>DO NO.</th>
+                                                <th>INCOMING <br>(MT)</th>
+                                                <th>OUTGOING <br>(MT)</th>
+                                                <th>NETT <br>(MT)</th>
+                                                <th>IS EDITED</th>
+                                                <th>EDIT <br>REASON</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>';
+
+                    if (count($rows) == 0) {
+                            $message .= '<tr style="text-align:center; font-size: 8px;"><td colspan="15">No records found</td></tr>';
+                    }
+
+                    $noCount = 0;
+                    foreach ($rows as $row) {
+                            $noCount++;
+                            $transactionDate =  new DateTime($row['transaction_date']);
+                            $formattedtransactionDate = $transactionDate->format('d/m/Y');
+                            $exDel = ($row['ex_del'] == 'EX' ? 'E' : 'D');
+
+                            $message .= '<tr style="text-align:center; font-size: 8px;">
+                                <td>' . $noCount . '</td>
+                                <td>' . $row['transaction_id'] . '</td>
+                                <td>' . $formattedtransactionDate . '</td>
+                                <td>' . $row['lorry_plate_no1'] . '</td>
+                                <td>' . ($isSalesReport ? $row['customer_name'] : $row['supplier_name']) . '</td>
+                                <td>' . ($isSalesReport ? $row['product_name'] : $row['raw_mat_name']) . '</td>
+                                <td>' . $exDel . '</td>
+                                <td>' . $row['batch_drum'] . '</td>
+                                <td>' . $row['purchase_order'] . '</td>
+                                <td>' . $row['delivery_no'] . '</td>
+                                <td>' . number_format((float)$row['gross_weight1']/1000, 2) . '</td>
+                                <td>' . number_format((float)$row['tare_weight1']/1000, 2) . '</td>
+                                <td>' . number_format((float)$row['nett_weight1']/1000, 2) . '</td>
+                                <td>' . ($row['is_edit'] ?? '') . '</td>
+                                <td>' . ($row['edit_reason'] ?? '') . '</td>
+                            </tr>';
+                    }
+
+                    $message .= '
+                                        </tbody>
+                                    </table>';
+
+
+                    $message .= '
+                                </body>
+                            </html>';
+
+                    echo json_encode(
+                        array(
+                            "status" => "success",
+                            "message" => $message,
+                            "sql" => $sql
+                        )
+                    );
+                }
+            }
+            else{
+                echo json_encode(
+                    array(
+                        "status" => "failed",
+                        "message" => "Something Goes Wrong"
+                    ));
+            }
         }
         else{
             if ($isMulti == 'Y'){
@@ -1916,8 +2100,8 @@ if(isset($_POST["file"])){
 
                                                     if (hasModulePermission('Report', $reportStatus, ['include_price'])){
                                                         $message .= '
-                                                        <td>' . number_format($row['unit_price'], 2) . '</td>
-                                                        <td>' . number_format($row['total_price'], 2) . '</td>
+                                                        <td>' . number_format((float)$row['unit_price'], 2) . '</td>
+                                                        <td>' . number_format((float)$row['total_price'], 2) . '</td>
                                                         ';
                                                     }
                                                     $message .= '

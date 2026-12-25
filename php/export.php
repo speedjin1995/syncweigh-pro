@@ -87,14 +87,16 @@ function parseReportDate($value, $isEndDate = false) {
     return null;
 }
  
-// Cancellation & Amendment report: cancelled records filter on transaction date, edited records on tare date (same as the PDF report)
+// Cancellation report filters on transaction date, every other report (Amendment included) on tare date (same as the PDF report)
 $isCancelReport = (getRequestValue('reportType') == 'CANCEL');
-$cancelDateQuery = "";
-$editDateQuery = "";
+$isAmendReport = (getRequestValue('reportType') == 'AMEND');
 
 // Excel file name for download 
 if($isCancelReport){
-    $fileName = "Cancellation-Amendment_" . date('Y-m-d') . ".xls";
+    $fileName = "Cancellation_" . date('Y-m-d') . ".xls";
+}
+else if($isAmendReport){
+    $fileName = "Amendment_" . date('Y-m-d') . ".xls";
 }
 else if(getRequestValue("file") == 'weight'){
     $fileName = "Weight-data_" . date('Y-m-d') . ".xls";
@@ -109,8 +111,7 @@ $reportStatus = getRequestValue('status', 'Sales');
 $fromDate = parseReportDate(getRequestValue('fromDate'), false);
 if($fromDate !== null){
     if($isCancelReport){
-        $cancelDateQuery .= " and Weight.transaction_date >= '".$fromDate."'";
-        $editDateQuery .= " and Weight.tare_weight1_date >= '".$fromDate."'";
+        $searchQuery .= " and Weight.transaction_date >= '".$fromDate."'";
     }
     else if(getRequestValue("file") == 'weight'){
         $searchQuery .= " and Weight.tare_weight1_date >= '".$fromDate."'";
@@ -123,8 +124,7 @@ if($fromDate !== null){
 $toDate = parseReportDate(getRequestValue('toDate'), true);
 if($toDate !== null){
     if($isCancelReport){
-        $cancelDateQuery .= " and Weight.transaction_date <= '".$toDate."'";
-        $editDateQuery .= " and Weight.tare_weight1_date <= '".$toDate."'";
+        $searchQuery .= " and Weight.transaction_date <= '".$toDate."'";
     }
     else if(getRequestValue("file") == 'weight'){
         $searchQuery .= " and Weight.tare_weight1_date <= '".$toDate."'";
@@ -246,8 +246,23 @@ if(getRequestValue('isMulti') != null && getRequestValue('isMulti') != '' && get
     $isMulti = getRequestValue('isMulti');
 }
 
-// Column names 
-if (!hasModulePermission('Report', $reportStatus, ['include_price'])){
+// Column names
+$isSalesReport = in_array(getRequestValue('status'), ['Sales', 'Local'], true);
+if ($isCancelReport) {
+    $sheetName = 'Cancelled Records';
+    $fields = ['NO', 'TRANSACTION ID', 'TRANSACTION DATE', 'LORRY NO.',
+        $isSalesReport ? 'CUSTOMER' : 'SUPPLIER', $isSalesReport ? 'PRODUCT' : 'RAW MATERIAL',
+        'EXQ/DEL', 'BATCH/DRUM', 'PO NO.', 'DO NO.', 'INCOMING (MT)', 'OUTGOING (MT)', 'NETT (MT)',
+        'IS CANCEL', 'CANCEL REASON'];
+}
+else if ($isAmendReport) {
+    $sheetName = 'Edited Records';
+    $fields = ['NO', 'TRANSACTION ID', 'TRANSACTION DATE', 'LORRY NO.',
+        $isSalesReport ? 'CUSTOMER' : 'SUPPLIER', $isSalesReport ? 'PRODUCT' : 'RAW MATERIAL',
+        'EXQ/DEL', 'BATCH/DRUM', 'PO NO.', 'DO NO.', 'INCOMING (MT)', 'OUTGOING (MT)', 'NETT (MT)',
+        'IS EDITED', 'EDIT REASON'];
+}
+else if (!hasModulePermission('Report', $reportStatus, ['include_price'])){
     if ($reportStatus == 'Sales'){
         $fields = array('TRANSACTION ID', 'WEIGHT TYPE', 'TRANSACTION DATE', 'LORRY NO.', 'TIN NO.', 'ID NO.', 'ID TYPE', 'CUSTOMER TYPE', 'CUSTOMER CODE', 'CUSTOMER NAME', 
             'SUPPLIER CODE', 'SUPPLIER NAME', 'PRODUCT CODE', 'PRODUCT NAME', 'PRODUCT DESCRIPTION', 'DESTINATION CODE', 'TO DESTINATION', 'TRANSPORTER CODE', 
@@ -280,25 +295,26 @@ else{
 }
 
 
-// Cancellation & Amendment report also shows the cancel reason, next to CANCELLED
-$cancelReasonPos = array_search('CANCELLED', $fields) + 1;
-if ($isCancelReport) {
-    array_splice($fields, $cancelReasonPos, 0, array('CANCEL REASON'));
-}
-
 // Display column names as first row 
 $excelData = implode("\t", array_values($fields)) . "\n";
-$cancelLines = array();
-$editLines = array();
+$sheetLines = array();
 
 // Fetch records from database
 if($_GET["file"] == 'weight'){
     if ($isCancelReport){
         if ($isMulti == 'Y'){
-            $id = $_GET['id']; 
-            $sql = "select * from Weight WHERE id IN ($id) AND (is_cancel = 'Y' OR is_edit = 'Y') ORDER BY delivery_no ASC";
+            $id = $_GET['id'];
+            $sql = "select * from Weight WHERE id IN ($id) AND Weight.is_cancel = 'Y' ORDER BY delivery_no ASC";
         }else{
-            $sql = "select * from Weight WHERE ((Weight.is_cancel = 'Y'".$cancelDateQuery.") OR (Weight.is_edit = 'Y' AND Weight.is_complete = 'Y' AND Weight.is_cancel <> 'Y'".$editDateQuery."))".$searchQuery." ORDER BY delivery_no ASC";
+            $sql = "select * from Weight WHERE Weight.is_cancel = 'Y'".$searchQuery." ORDER BY delivery_no ASC";
+        }
+    }
+    else if ($isAmendReport){
+        if ($isMulti == 'Y'){
+            $id = $_GET['id'];
+            $sql = "select * from Weight WHERE id IN ($id) AND Weight.is_edit = 'Y' AND Weight.is_cancel <> 'Y' ORDER BY delivery_no ASC";
+        }else{
+            $sql = "select * from Weight WHERE Weight.is_edit = 'Y' AND Weight.is_cancel <> 'Y' AND Weight.is_complete = 'Y'".$searchQuery." ORDER BY delivery_no ASC";
         }
     }
     else if ($isMulti == 'Y'){
@@ -333,6 +349,32 @@ if($query->num_rows > 0){
                 $exDel = 'D';
             }
             
+            if ($isCancelReport || $isAmendReport) {
+                $transactionId = $row['transaction_id'];
+                $lineData = [
+                    count($sheetLines) + 1, $transactionId, (new DateTime($row['transaction_date']))->format('d/m/Y'),
+                    $row['lorry_plate_no1'], $isSalesReport ? $row['customer_name'] : $row['supplier_name'],
+                    $isSalesReport ? $row['product_name'] : $row['raw_mat_name'],
+                    $exDel, $row['batch_drum'], $row['purchase_order'], $row['delivery_no'],
+                    number_format((float)$row['gross_weight1'] / 1000, 2, '.', ''),
+                    number_format((float)$row['tare_weight1'] / 1000, 2, '.', ''),
+                    number_format((float)$row['nett_weight1'] / 1000, 2, '.', '')
+                ];
+                if ($isCancelReport) {
+                    if (($row['is_edit'] ?? '') == 'Y') {
+                        $lineData[1] .= ' (Edited)';
+                    }
+                    $lineData[] = $row['is_cancel'];
+                    $lineData[] = $row['cancelled_reason'] ?? '';
+                }
+                else if ($isAmendReport) {
+                    $lineData[] = $row['is_edit'] ?? '';
+                    $lineData[] = $row['edit_reason'] ?? '';
+                }
+                $sheetLines[] = $lineData;
+                continue;
+            }
+
             if (!hasModulePermission('Report', $reportStatus, ['include_price'])){
                 $lineData = array_merge(
                     array($row['transaction_id'], $row['weight_type'], $row['transaction_date'], $row['lorry_plate_no1']),
@@ -406,31 +448,18 @@ if($query->num_rows > 0){
 
         # Added checking to fix duplicated issue
         if (!empty($lineData)) {
-            if ($isCancelReport) {
-                array_splice($lineData, $cancelReasonPos, 0, array($row['cancelled_reason'] ?? ''));
-
-                if ($row['is_cancel'] == 'Y') {
-                    $cancelLines[] = $lineData;
-                }
-                else {
-                    $editLines[] = $lineData;
-                }
-            }
-            else {
-                array_walk($lineData, 'filterData'); 
-                $excelData .= implode("\t", array_values($lineData)) . "\n"; 
-            }
+            array_walk($lineData, 'filterData');
+            $excelData .= implode("\t", array_values($lineData)) . "\n";
         }
     } 
 
     $db->close();
-}else if (!$isCancelReport){ 
+}else if (!$isCancelReport && !$isAmendReport){
     $excelData .= 'No records found...'. "\n"; 
 }
 
-// Cancellation & Amendment report: one sheet for cancelled records and one for edited records.
-// A tab separated file only holds one sheet, so this is written as an Excel XML workbook.
-if ($isCancelReport) {
+// Cancellation and Amendment reports are written as an Excel XML workbook, which keeps codes and PO no. as text.
+if ($isCancelReport || $isAmendReport) {
     $xmlCell = function ($value, $isNumber = false, $style = '') {
         $styleAttr = ($style != '' ? ' ss:StyleID="' . $style . '"' : '');
         if ($isNumber && is_numeric($value)) {
@@ -453,9 +482,8 @@ if ($isCancelReport) {
         foreach ($lines as $line) {
             $sheet .= '<Row>';
             foreach (array_values($line) as $index => $value) {
-                // Weight and price columns are numbers, everything else stays text (keeps leading zeros in codes / PO no.)
-                $isNumber = (strpos($fields[$index], '(MT)') !== false || strpos($fields[$index], '(RM)') !== false);
-                $sheet .= $xmlCell($value, $isNumber);
+                $isWeight = strpos($fields[$index], '(MT)') !== false;
+                $sheet .= $xmlCell($value, $isWeight, $isWeight ? 'weight' : '');
             }
             $sheet .= '</Row>';
         }
@@ -466,9 +494,9 @@ if ($isCancelReport) {
     $excelData = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
         . '<?mso-application progid="Excel.Sheet"?>' . "\n"
         . '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
-        . '<Styles><Style ss:ID="header"><Font ss:Bold="1"/></Style></Styles>'
-        . $xmlSheet('Cancelled Records', $cancelLines)
-        . $xmlSheet('Edited Records', $editLines)
+        . '<Styles><Style ss:ID="header"><Font ss:Bold="1"/></Style>'
+        . '<Style ss:ID="weight"><NumberFormat ss:Format="#,##0.00"/></Style></Styles>'
+        . $xmlSheet($sheetName, $sheetLines)
         . '</Workbook>';
 }
  

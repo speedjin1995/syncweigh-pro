@@ -16,13 +16,15 @@ $exportReportTypeLabels = array(
     'S&P' => 'Overall Report - Product',
     'S&PC' => 'Overall Report - Customer',
     'DO' => 'Overall Report - DO',
-    'CANCEL' => 'Cancellation & Amendment Report'
+    'CANCEL' => 'Cancellation Report',
+    'AMEND' => 'Amendment Report'
 );
 
 // Excel export types (Export Excel button)
 $exportExcelTypeLabels = array(
     'WEIGHING' => 'Weighing Records',
-    'CANCEL' => 'Cancellation & Amendment Report'
+    'CANCEL' => 'Cancellation Report',
+    'AMEND' => 'Amendment Report'
 );
 
 $exportReportTypes = isset($exportReportTypes) ? $exportReportTypes : array_keys($exportReportTypeLabels);
