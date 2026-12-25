@@ -595,14 +595,15 @@ else{
             var fromDateI = $('#fromDateSearch').val();
             var toDateI = $('#toDateSearch').val();
             var statusI = $('#statusSearch').val() ? $('#statusSearch').val() : '';
-            var customerNoI = $('#customerNoSearch').val() ? $('#customerNoSearch').val() : '';
+            var customerNoI = $('#customerNoSearch').val() || [];
             var supplierNoI = $('#supplierSearch').val() ? $('#supplierSearch').val() : '';
             var vehicleNoI = $('#vehicleNo').val() ? $('#vehicleNo').val() : '';
             var customerTypeI = $('#customerTypeSearch').val() ? $('#customerTypeSearch').val() : '';
-            var productI = $('#productSearch').val() ? $('#productSearch').val() : '';
+            var productI = $('#productSearch').val() || [];
             var rawMatI = $('#rawMatSearch').val() ? $('#rawMatSearch').val() : '';
             var destinationI = $('#destinationSearch').val() ? $('#destinationSearch').val() : '';
             var plantI = $('#plantSearch').val() ? $('#plantSearch').val() : '';
+            var soSearchI = $('#soSearch').val() ? $('#soSearch').val() : '';
             var batchDrumSearchI = $('#batchDrumSearch').val() ? $('#batchDrumSearch').val() : '';
 
             var selectedIds = []; // An array to store the selected 'id' values
@@ -612,17 +613,36 @@ else{
                 }
             });
 
+            var params = new URLSearchParams();
+            params.append('file', 'weight');
+            params.append('reportType', excelReportTypeI);
+            params.append('isMulti', selectedIds.length > 0 ? 'Y' : 'N');
+            params.append('fromDate', fromDateI);
+            params.append('toDate', toDateI);
+            params.append('status', statusI);
+            params.append('supplier', supplierNoI);
+            params.append('vehicle', vehicleNoI);
+            params.append('customerType', customerTypeI);
+            params.append('rawMat', rawMatI);
+            params.append('destination', destinationI);
+            params.append('plant', plantI);
+            params.append('purchaseOrder', soSearchI);
+            params.append('batchDrum', batchDrumSearchI);
+
+            customerNoI.forEach(function(customerNo) {
+                params.append('customer[]', customerNo);
+            });
+
+            productI.forEach(function(product) {
+                params.append('product[]', product);
+            });
+
             if (selectedIds.length > 0) {
-                window.open("php/export.php?file=weight&reportType="+excelReportTypeI+"&isMulti=Y&fromDate="+fromDateI+"&toDate="+toDateI+
-                "&status="+statusI+"&customer="+customerNoI+"&supplier="+supplierNoI+"&vehicle="+vehicleNoI+
-                "&weighingType=Normal&product="+productI+"&rawMat="+rawMatI+
-                "&destination="+destinationI+"&plant="+plantI+"&batchDrum="+batchDrumSearchI+"&id="+selectedIds);
-            }else{
-                window.open("php/export.php?file=weight&reportType="+excelReportTypeI+"&isMulti=N&fromDate="+fromDateI+"&toDate="+toDateI+
-                "&status="+statusI+"&customer="+customerNoI+"&supplier="+supplierNoI+"&vehicle="+vehicleNoI+
-                "&weighingType=Normal&product="+productI+"&rawMat="+rawMatI+
-                "&destination="+destinationI+"&plant="+plantI+"&batchDrum="+batchDrumSearchI);
+                params.append('id', selectedIds.join(','));
             }
+
+            window.open("php/export.php?" + params.toString());
+            
         });
 
         $('#statusSearch').on('change', function(){
@@ -663,7 +683,7 @@ else{
         var rawMatI = $('#rawMatSearch').val() || [];
         var destinationI = $('#destinationSearch').val() ? $('#destinationSearch').val() : '';
         var plantI = $('#plantSearch').val() ? $('#plantSearch').val() : '';
-        var poI = $('#poSearch').val() ? $('#poSearch').val() : '';
+        var soI = $('#soSearch').val() ? $('#soSearch').val() : '';
         var batchDrumSearchI = $('#batchDrumSearch').val() ? $('#batchDrumSearch').val() : '';
 
         // Destroy the old Datatable
@@ -693,7 +713,7 @@ else{
                     rawMaterial: rawMatI,
                     destination: destinationI,
                     plant: plantI,
-                    purchaseOrder: poI,
+                    purchaseOrder: soI,
                     batchDrum: batchDrumSearchI,
                     includeCancel: 'Y'
                 } 

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'db_connect.php';
+require_once 'requires/lookup.php';
 require_once 'requires/permissions.php';
 $plantId = $_SESSION['plant'];
 
@@ -58,7 +59,7 @@ if(isset($_POST['toDate']) && $_POST['toDate'] != null && $_POST['toDate'] != ''
 
 if(isset($_POST['status']) && $_POST['status'] != null && $_POST['status'] != '' && $_POST['status'] != '-'){
     if($_POST["file"] == 'weight'){
-        if($_POST['status'] == 'Sales'){
+        if($_POST['status'] == 'Sales' || $_POST['status'] == 'Local'){
             //$searchQuery .= " and Weight.transaction_status = '".$_POST['status']."' AND Weight.product_code <> '501A-011'";
             $searchQuery .= " and Weight.transaction_status = '".$_POST['status']."'";
         }
@@ -78,30 +79,30 @@ if(isset($_POST['status']) && $_POST['status'] != null && $_POST['status'] != ''
     }
 }
 
-if(isset($_POST['customer']) && $_POST['customer'] != null && $_POST['customer'] != '' && $_POST['customer'] != '-'){
+if(isset($_POST['customer'])){
     if($_POST["file"] == 'weight'){
-        $searchQuery .= " and Weight.customer_code = '".$_POST['customer']."'";
+        $searchQuery .= buildCodeInFilter($db, 'Weight.customer_code', $_POST['customer']);
     }
     else{
-        $searchQuery .= " and count.customer_code = '".$_POST['customer']."'";
+        $searchQuery .= buildCodeInFilter($db, 'count.customer_code', $_POST['customer']);
     }
 }
 
-if(isset($_POST['supplier']) && $_POST['supplier'] != null && $_POST['supplier'] != '' && $_POST['supplier'] != '-'){
+if(isset($_POST['supplier'])){
     if($_POST["file"] == 'weight'){
-        $searchQuery .= " and Weight.supplier_code = '".$_POST['supplier']."'";
+        $searchQuery .= buildCodeInFilter($db, 'Weight.supplier_code', $_POST['supplier']);
     }
     else{
-        $searchQuery .= " and count.supplier_code = '".$_POST['supplier']."'";
+        $searchQuery .= buildCodeInFilter($db, 'count.supplier_code', $_POST['supplier']);
     }
 }
 
 if(isset($_POST['vehicle']) && $_POST['vehicle'] != null && $_POST['vehicle'] != '' && $_POST['vehicle'] != '-'){
     if($_POST["file"] == 'weight'){
-        $searchQuery .= " and Weight.lorry_plate_no1 = '".$_POST['vehicle']."'";
+        $searchQuery .= " and Weight.lorry_plate_no1 like '%".mysqli_real_escape_string($db, $_POST['vehicle'])."%'";
     }
     else{
-        $searchQuery .= " and count.lorry_plate_no1 = '".$_POST['vehicle']."'";
+        $searchQuery .= " and count.lorry_plate_no1 like '%".mysqli_real_escape_string($db, $_POST['vehicle'])."%'";
     }
 }
 
@@ -123,21 +124,21 @@ if(isset($_POST['customerType']) && $_POST['customerType'] != null && $_POST['cu
     }
 }
 
-if(isset($_POST['product']) && $_POST['product'] != null && $_POST['product'] != '' && $_POST['product'] != '-'){
+if(isset($_POST['product'])){
     if($_POST["file"] == 'weight'){
-        $searchQuery .= " and Weight.product_code = '".$_POST['product']."'";
+        $searchQuery .= buildCodeInFilter($db, 'Weight.product_code', $_POST['product']);
     }
     else{
-        $searchQuery .= " and count.product_code = '".$_POST['product']."'";
+        $searchQuery .= buildCodeInFilter($db, 'count.product_code', $_POST['product']);
     }
 }
 
-if(isset($_POST['rawMat']) && $_POST['rawMat'] != null && $_POST['rawMat'] != '' && $_POST['rawMat'] != '-'){
+if(isset($_POST['rawMat'])){
     if($_POST["file"] == 'weight'){
-        $searchQuery .= " and Weight.raw_mat_code = '".$_POST['rawMat']."'";
+        $searchQuery .= buildCodeInFilter($db, 'Weight.raw_mat_code', $_POST['rawMat']);
     }
     else{
-        $searchQuery .= " and count.raw_mat_code = '".$_POST['rawMat']."'";
+        $searchQuery .= buildCodeInFilter($db, 'count.raw_mat_code', $_POST['rawMat']);
     }
 }
 
@@ -1457,11 +1458,6 @@ if(isset($_POST["file"])){
             }          
         }
         else if ($_POST['reportType'] == 'CANCEL') {
-            // The shared status filter covers Purchase and Local together, so narrow it down for the Public report
-            if ($_POST['status'] == 'Local') {
-                $searchQuery .= " and Weight.transaction_status = 'Local'";
-            }
-
             if ($isMulti == 'Y'){
                 $id = $_POST['id'];
                 $sql = "select * from Weight WHERE id IN ($id) AND (is_cancel = 'Y' OR is_edit = 'Y') ORDER BY delivery_no ASC";

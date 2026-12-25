@@ -173,6 +173,7 @@ $exportGroupOptions += array(
                                             <?php foreach ($exportFilterFields as $filterField) { ?>
                                                 <input type="hidden" class="form-control" id="<?= $filterField ?>" name="<?= $filterField ?>">
                                             <?php } ?>
+                                            <input type="hidden" class="form-control" id="soNo" name="soNo">
                                             <input type="hidden" class="form-control" id="type" name="type" value="<?= ($exportGroupReport == 'Purchase' ? 'Purchase' : 'Sales') ?>">
                                             <input type="hidden" class="form-control" id="isMulti" name="isMulti">
                                         </div>
