@@ -16,6 +16,17 @@ $id = $_SESSION['id'];
 // Processing form data when form is submitted
 if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightType'], $_POST['transactionDate'], $_POST['grossIncoming'], $_POST['grossIncomingDate']
 , $_POST['manualWeight'], $_POST['plantCode'], $_POST['plant'], $_POST['exDel'], $_POST['loadDrum'])) {
+    if (trim($_POST['transactionStatus']) === 'Sales' && trim($_POST['salesOrder'] ?? '') === 'Pending SO verification') {
+        $salesRepresentative = $_POST['agent'] ?? '';
+        if (!is_string($salesRepresentative) || in_array(trim($salesRepresentative), ['', '-'], true)) {
+            echo json_encode([
+                'status' => 'failed',
+                'message' => 'Sales Rep is required for Pending SO verification.'
+            ]);
+            exit;
+        }
+    }
+
     $isCancel = 'N';
     $isComplete = 'N';
     $isApproved = 'Y';

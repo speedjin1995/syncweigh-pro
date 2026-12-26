@@ -373,7 +373,7 @@
                                                                         <div class="row">
                                                                             <div class="col-xxl-4 col-lg-4 mb-3">
                                                                                 <div class="row">
-                                                                                    <label for="agent" class="col-sm-4 col-form-label">Sales Representative</label>
+                                                                                    <label for="agent" class="col-sm-4 col-form-label">Sales Rep <span id="agentRequired" class="text-danger d-none" aria-hidden="true">*</span></label>
                                                                                     <div class="col-sm-8">
                                                                                         <select class="form-select select2" id="agent" name="agent" >
                                                                                             <option selected="-">-</option>
@@ -381,6 +381,7 @@
                                                                                                 <option value="<?=$rowAgent['name'] ?>" data-code="<?=$rowAgent['agent_code'] ?>"><?=$rowAgent['name'] ?></option>
                                                                                             <?php } ?>
                                                                                         </select>                                                                                         
+                                                                                        <div id="agentError" class="text-danger small" role="alert"></div>
                                                                                     </div>
                                                                                 </div>
                                                                             </div>

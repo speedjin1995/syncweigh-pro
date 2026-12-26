@@ -134,7 +134,7 @@
         });
 
         $('#submitWeight').on('click', function(){
-            if (isClosedOrderSubmissionBlocked()) {
+            if (isWeightSubmissionBlocked()) {
                 return;
             }
 
@@ -318,7 +318,7 @@
         });
 
         $('#submitWeightPrint').on('click', function(){
-            if (isClosedOrderSubmissionBlocked()) {
+            if (isWeightSubmissionBlocked()) {
                 return;
             }
 
@@ -433,7 +433,7 @@
         });
 
         $('#submitWeightCancel').on('click', function(){
-            if (isClosedOrderSubmissionBlocked()) {
+            if (isWeightSubmissionBlocked()) {
                 return;
             }
 
@@ -2239,6 +2239,12 @@
             }
         });
 
+        $('#salesOrder, #transactionStatus, #agent').on('change', updateSalesRepresentativeRequirement);
+        $('#addModal').on('shown.bs.modal', function () {
+            $('#agentError').empty();
+            updateSalesRepresentativeRequirement();
+        });
+
         $('#salesOrder').on('change', function (){
             var salesOrder = $(this).val();
             var type = $('#addModal').find('#transactionStatus').val(); 
@@ -2636,9 +2642,28 @@
         $('#submitWeightPrint, #submitWeightCancel, #submitWeight').prop('disabled', closedOrderSubmissionBlocked);
     }
 
-    function isClosedOrderSubmissionBlocked() {
+    function updateSalesRepresentativeRequirement() {
+        var required = $('#transactionStatus').val() === 'Sales' && $('#salesOrder').val() === 'Pending SO verification';
+        $('#agentRequired').toggleClass('d-none', !required);
+        $('#agent').attr('aria-required', required ? 'true' : 'false');
+        $('#agent').next('.select2').find('[role="combobox"]').attr('aria-required', required ? 'true' : 'false');
+        var agent = $.trim($('#agent').val());
+        var missing = required && (!agent || agent === '-');
+        if (!missing) {
+            $('#agentError').empty();
+        }
+        return missing;
+    }
+
+    function isWeightSubmissionBlocked() {
         if (closedOrderSubmissionBlocked) {
             showAppAlert(closedOrderMessage);
+            return true;
+        }
+
+        if (updateSalesRepresentativeRequirement()) {
+            var error = $('#agentError').text('Sales Rep is required for Pending SO verification.');
+            error[0].scrollIntoView({block: 'nearest'});
             return true;
         }
 
@@ -2774,7 +2799,7 @@
 
     // Function to handle weight form submission without printing
     function submitWeightForm() {
-        if (isClosedOrderSubmissionBlocked()) {
+        if (isWeightSubmissionBlocked()) {
             return;
         }
 
@@ -2836,7 +2861,7 @@
 
     // Function to handle weight form submission with printing
     function submitWeightPrintForm() {
-        if (isClosedOrderSubmissionBlocked()) {
+        if (isWeightSubmissionBlocked()) {
             return;
         }
 
@@ -2946,7 +2971,7 @@
 
     // Function to handle weight form submission with cancel
     function submitWeightCancelForm() {
-        if (isClosedOrderSubmissionBlocked()) {
+        if (isWeightSubmissionBlocked()) {
             return;
         }
 
