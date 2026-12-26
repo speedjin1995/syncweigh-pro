@@ -74,6 +74,10 @@ if(isset($_POST['userID'], $_POST["file"])){
                 $loadingChitNo = $row['transaction_id'];
                 $lorryNo = $row['lorry_plate_no1'];
                 $poNo = $row['purchase_order'];
+                $salesRep = trim($row['agent_name'] ?? '');
+                if ($type == 'Sales' && trim($poNo ?? '') === 'Pending SO verification' && $salesRep !== '' && $salesRep !== '-') {
+                    $poNo = $salesRep;
+                }
                 $weightType = $row['weight_type'];
                 $doNo = $row['delivery_no'];
                 $exDel = $row['ex_del'] === 'EX' ? 'E' : 'D';
