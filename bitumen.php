@@ -192,7 +192,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                                     <?=t('upload_bom_list_code')?>
                                                                 </button>
                                                                 <?php } ?>
-                                                                <?php if (hasModulePermission('Stock Management', 'Stock Take', ['edit'])){ ?>
+                                                                <?php if (hasModulePermission('Stock Management', 'Stock Take', ['bulk_refresh'])){ ?>
                                                                 <button type="button" id="bulkRefreshBtn" class="btn btn-warning waves-effect waves-light">
                                                                     <i class="ri-refresh-line align-middle me-1"></i>
                                                                     <?=t('refresh_code')?>
@@ -255,9 +255,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     <div class="modal-header">
                         <h5 class="modal-title" id="exampleModalScrollableTitle"><?=t('add_stock_take_code')?></h5>
                         <div class="d-flex gap-2 align-items-center">
+                            <?php if (hasModulePermission('Stock Management', 'Stock Take', ['refresh'])){ ?>
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshBtn" title="<?=t('refresh_previous_tooltip_code')?>">
                                 <i class="ri-refresh-line"></i> <?=t('refresh_code')?>
                             </button>
+                            <?php } ?>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                     </div>
@@ -1215,9 +1217,6 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
     var lfoIncomingTooltipText = MSG.incoming_tooltip_code;
     var dieselIncomingTooltipText = MSG.incoming_tooltip_code;
     var bitumenLevels = [];
-    var bulkRefreshing = false;
-    var bulkQueue = [];
-    var bulkIndex = 0;
 
     $(function () {
         const today = new Date();
@@ -1300,6 +1299,12 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var d = $('#declarationDate').val();
             var t = $('#declarationTime').val();
             $('#datetime').val(d && t ? d + ' ' + t : '').trigger('change');
+        });
+
+        $('#bulkFromDate, #bulkToDate').flatpickr({
+            dateFormat: "d-m-Y H:i",
+            enableTime: true,
+            time_24hr: true
         });
 
         var fromDateI = $('#fromDateSearch').val();
@@ -2728,7 +2733,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         });
 
         $('#refreshBtn').on('click', function(){
-            if (!bulkRefreshing && !confirm(MSG.confirm_refresh_code)){
+            if (!confirm(MSG.confirm_refresh_code)){
                 return;
             } 
             var declarationDate = $('#addModal').find('#datetime').val();
@@ -2743,7 +2748,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 });
                 if (plantCode) {
                     getIncoming(plantCode, batchDrum, declarationDate, function(){
-                        applyLfoIncoming();
+                        // applyLfoIncoming();
                         $('#bitumenTable').find('select[id^="level"]').trigger('change');
                         $('#lfoTable').find('input[id^="lfoLevel"]').trigger('change');
                         $('#dieselTable').find('input[id^="dieselLevel"]').trigger('change');
@@ -2752,12 +2757,6 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     });
                 }
             }
-        });
-
-        $('#bulkFromDate, #bulkToDate').flatpickr({
-            dateFormat: "d-m-Y H:i",
-            enableTime: true,
-            time_24hr: true
         });
 
         $('#bulkRefreshBtn').on('click', function(){
@@ -2769,44 +2768,29 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#bulkRefreshModal').modal('show');
         });
 
+        // One request: the server checks the range (max 1 month), recalculates and saves every stock take in it
         $('#startBulkRefresh').on('click', function(){
-            var fromDate = $('#bulkFromDate').val();
-            var toDate = $('#bulkToDate').val();
-
-            if (!fromDate || !toDate) {
-                $("#failBtn").attr('data-toast-text', MSG.select_from_to_date_code);
-                $("#failBtn").click();
-                return;
-            }
             if (!confirm(MSG.confirm_bulk_refresh_code)) {
                 return;
             }
 
             $('#startBulkRefresh').prop('disabled', true);
-            $('#bulkProgress').text(MSG.loading_stock_takes_code);
-            // Same list query as the table; oldest first so each record's previous reading is already refreshed
-            $.post('php/filterBitumen.php', {
-                draw: 1,
-                start: 0,
-                length: 100000,
-                order: [{column: 0, dir: 'asc'}],
-                columns: [{data: 'declaration_datetime'}],
-                search: {value: ''},
-                fromDate: fromDate,
-                toDate: toDate,
+            $('#spinnerLoading').show();
+            $.post('php/bulkRefreshStockTake.php', {
+                fromDate: $('#bulkFromDate').val(),
+                toDate: $('#bulkToDate').val(),
                 plant: $('#bulkPlant').val() || '',
                 batchDrum: $('#bulkBatchDrum').val() || ''
             }, function(data){
                 var obj = JSON.parse(data);
-                bulkQueue = obj.aaData || [];
-
-                if (bulkQueue.length === 0) {
-                    finishBulk('No stock take found in this range.', false);
-                    return;
+                if (obj.status === 'success') {
+                    finishBulk(MSG.refreshed_stock_takes_code.replace('{n}', obj.refreshed), true);
                 }
-                bulkIndex = 0;
-                bulkRefreshing = true;
-                processNextBulk();
+                else {
+                    finishBulk(obj.message, false);
+                }
+            }).fail(function(){
+                finishBulk(MSG.save_failed_code, false);
             });
         });
 
@@ -2951,55 +2935,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
 
     });
 
-    // Runs callback once no ajax request is pending
-    function whenIdle(callback){
-        if ($.active === 0) {
-            callback();
-        }
-        else {
-            $(document).one('ajaxStop', callback);
-        }
-    }
-
-    function processNextBulk(){
-        if (bulkIndex >= bulkQueue.length) {
-            finishBulk(MSG.refreshed_stock_takes_code.replace('{n}', bulkQueue.length), true);
-            return;
-        }
-        var row = bulkQueue[bulkIndex];
-        $('#bulkProgress').text(MSG.refreshing_code + ' ' + (bulkIndex + 1) + ' / ' + bulkQueue.length + ' - ' + row.stock_take_no);
-
-        edit(row.id);
-        whenIdle(function(){
-            // Stop if the modal did not load this record, so the previous one is not saved again
-            if ($('#addModal').find('#bitumenId').val() !== String(row.id)) {
-                finishBulk(MSG.could_not_load_code.replace('{no}', row.stock_take_no), false);
-                return;
-            }
-            $('#refreshBtn').trigger('click');
-            whenIdle(function(){
-                saveBulkRecord(row);
-            });
-        });
-    }
-
-    function saveBulkRecord(row){
-        $.post('php/bitumen.php', $('#siteForm').serialize(), function(data){
-            var obj = JSON.parse(data);
-            if (obj.status === 'success') {
-                bulkIndex++;
-                processNextBulk();
-            }
-            else {
-                finishBulk(MSG.stopped_at_code.replace('{no}', row.stock_take_no) + ': ' + obj.message, false);
-            }
-        }).fail(function(){
-            finishBulk(MSG.stopped_at_code.replace('{no}', row.stock_take_no) + ': ' + MSG.save_failed_code, false);
-        });
-    }
-
     function finishBulk(message, ok){
-        bulkRefreshing = false;
         $('#startBulkRefresh').prop('disabled', false);
         $('#spinnerLoading').hide();
         $('#bulkProgress').text(message);
@@ -3381,18 +3317,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 $('#addModal').find('#remarks').val(obj.message.remarks || '');
                 $('#addModal').find('#stockTakeNo').val(obj.message.stock_take_no || '');
                 var declarationDt = new Date(obj.message.declaration_datetime);
-                $('#declarationDate')[0]._flatpickr.setDate(declarationDt);
+                // Date only: with the time, a record from today is past maxDate (today 00:00) and flatpickr clears it
+                $('#declarationDate')[0]._flatpickr.setDate(new Date(declarationDt.getFullYear(), declarationDt.getMonth(), declarationDt.getDate()));
                 $('#declarationTime')[0]._flatpickr.setDate(declarationDt);
                 $('#addModal').find('#datetime').val(formatDate4(declarationDt));
 
                 if (obj.message.plant_code) {
-                    getIncoming(obj.message.plant_code, obj.message.batch_drum, formatDate4(new Date(obj.message.declaration_datetime)), function(){
-                        //$('#bitumenTable').find('input[id^="level"]').trigger('change');
-                        $('#lfoTable').find('input[id^="lfoLevel"]').trigger('change');
-                        $('#dieselTable').find('input[id^="dieselLevel"]').trigger('change');
-                        $('#addModal').find('#totalLfo').trigger('change');
-                        $('#addModal').find('#totalDiesel').trigger('change');
-                    });
+                    // Tooltips only: Edit shows saved values, recalculation happens on Refresh
+                    getIncoming(obj.message.plant_code, obj.message.batch_drum, formatDate4(new Date(obj.message.declaration_datetime)));
                 }
 
                 // Bitumen Table Processing
@@ -3698,9 +3630,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     'height': 'auto'
                 });
 
-                if (!bulkRefreshing) {
-                    $('#addModal').modal('show');
-                }
+                $('#addModal').modal('show');
             
                 $('#siteForm').validate({
                     errorElement: 'span',
