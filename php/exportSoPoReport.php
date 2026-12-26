@@ -37,16 +37,16 @@ if(isset($_POST['status']) && $_POST['status'] != null && $_POST['status'] != ''
     }
 }
 
-if(isset($_POST['customer']) && $_POST['customer'] != null && $_POST['customer'] != '' && $_POST['customer'] != '-'){
-    $searchQuery .= " and Weight.customer_code = '".$_POST['customer']."'";
+if(isset($_POST['customer'])){
+    $searchQuery .= buildCodeInFilter($db, 'Weight.customer_code', $_POST['customer']);
 }
 
-if(isset($_POST['supplier']) && $_POST['supplier'] != null && $_POST['supplier'] != '' && $_POST['supplier'] != '-'){
-    $searchQuery .= " and Weight.supplier_code = '".$_POST['supplier']."'";
+if(isset($_POST['supplier'])){
+    $searchQuery .= buildCodeInFilter($db, 'Weight.supplier_code', $_POST['supplier']);
 }
 
 if(isset($_POST['vehicle']) && $_POST['vehicle'] != null && $_POST['vehicle'] != '' && $_POST['vehicle'] != '-'){
-    $searchQuery .= " and Weight.lorry_plate_no1 = '".$_POST['vehicle']."'";
+    $searchQuery .= " and Weight.lorry_plate_no1 like '%".mysqli_real_escape_string($db, $_POST['vehicle'])."%'";
 }
 
 if(isset($_POST['weighingType']) && $_POST['weighingType'] != null && $_POST['weighingType'] != '' && $_POST['weighingType'] != '-'){
@@ -57,12 +57,12 @@ if(isset($_POST['customerType']) && $_POST['customerType'] != null && $_POST['cu
     $searchQuery .= " and Weight.customer_type like '%".$_POST['customerType']."%'";
 }
 
-if(isset($_POST['product']) && $_POST['product'] != null && $_POST['product'] != '' && $_POST['product'] != '-'){
-    $searchQuery .= " and Weight.product_code = '".$_POST['product']."'";
+if(isset($_POST['product'])){
+    $searchQuery .= buildCodeInFilter($db, 'Weight.product_code', $_POST['product']);
 }
 
-if(isset($_POST['rawMat']) && $_POST['rawMat'] != null && $_POST['rawMat'] != '' && $_POST['rawMat'] != '-'){
-    $searchQuery .= " and Weight.raw_mat_code = '".$_POST['rawMat']."'";
+if(isset($_POST['rawMat'])){
+    $searchQuery .= buildCodeInFilter($db, 'Weight.raw_mat_code', $_POST['rawMat']);
 }
 
 if(isset($_POST['destination']) && $_POST['destination'] != null && $_POST['destination'] != '' && $_POST['destination'] != '-'){
@@ -80,6 +80,10 @@ if(isset($_POST['plant']) && $_POST['plant'] != null && $_POST['plant'] != '' &&
 
 if(isset($_POST['batchDrum']) && $_POST['batchDrum'] != null && $_POST['batchDrum'] != '' && $_POST['batchDrum'] != '-'){
     $searchQuery .= " and Weight.batch_drum = '".$_POST['batchDrum']."'";
+}
+
+if(isset($_POST['soNo']) && $_POST['soNo'] != null && $_POST['soNo'] != '' && $_POST['soNo'] != '-'){
+    $searchQuery .= " and Weight.purchase_order = '".mysqli_real_escape_string($db, $_POST['soNo'])."'";
 }
 
 if(isset($_POST['group1']) && $_POST['group1'] != null && $_POST['group1'] != '' && $_POST['group1'] != '-'){

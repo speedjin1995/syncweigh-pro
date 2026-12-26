@@ -16,13 +16,15 @@ $exportReportTypeLabels = array(
     'S&P' => 'Overall Report - Product',
     'S&PC' => 'Overall Report - Customer',
     'DO' => 'Overall Report - DO',
-    'CANCEL' => 'Cancellation & Amendment Report'
+    'CANCEL' => 'Cancellation Report',
+    'AMEND' => 'Amendment Report'
 );
 
 // Excel export types (Export Excel button)
 $exportExcelTypeLabels = array(
     'WEIGHING' => 'Weighing Records',
-    'CANCEL' => 'Cancellation & Amendment Report'
+    'CANCEL' => 'Cancellation Report',
+    'AMEND' => 'Amendment Report'
 );
 
 $exportReportTypes = isset($exportReportTypes) ? $exportReportTypes : array_keys($exportReportTypeLabels);
@@ -173,6 +175,7 @@ $exportGroupOptions += array(
                                             <?php foreach ($exportFilterFields as $filterField) { ?>
                                                 <input type="hidden" class="form-control" id="<?= $filterField ?>" name="<?= $filterField ?>">
                                             <?php } ?>
+                                            <input type="hidden" class="form-control" id="soNo" name="soNo">
                                             <input type="hidden" class="form-control" id="type" name="type" value="<?= ($exportGroupReport == 'Purchase' ? 'Purchase' : 'Sales') ?>">
                                             <input type="hidden" class="form-control" id="isMulti" name="isMulti">
                                         </div>

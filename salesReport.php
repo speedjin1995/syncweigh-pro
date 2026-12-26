@@ -451,7 +451,7 @@ else{
     <!-- END layout-wrapper -->
     
     <?php
-    $exportReportTypes = array('PRODUCT', 'S&P', 'S&PC', 'DO', 'CANCEL');
+    $exportReportTypes = array('PRODUCT', 'S&P', 'S&PC', 'DO', 'CANCEL', 'AMEND');
     $exportGroupReport = 'Sales';
     include 'component/ReportExportModal/modal.php';
     ?>
