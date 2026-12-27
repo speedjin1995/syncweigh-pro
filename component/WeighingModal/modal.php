@@ -270,6 +270,8 @@
                                                                                             <option value="Sales" selected>Sales</option>
                                                                                             <option value="Purchase">Purchase</option>
                                                                                             <option value="Local">Public</option>
+                                                                                            <option value="LocalSO">Public (SO)</option>
+                                                                                            <option value="LocalPO">Public (PO)</option>
                                                                                             <option value="WIP">WIP</option>
                                                                                             <option value="Return">Return</option>
                                                                                         </select>  

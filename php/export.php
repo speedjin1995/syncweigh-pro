@@ -142,8 +142,12 @@ if(getRequestValue('status') != null && getRequestValue('status') != '' && getRe
         appendEqualFilter($searchQuery, $db, 'count.transaction_status', getRequestValue('status'));
     }
 
-    if (getRequestValue('status') == 'Local'){
+    if (in_array(getRequestValue('status'), ['Local', 'LocalSO', 'LocalPO'], true)){
         $reportStatus = 'Public';
+        if (getRequestValue('status') !== 'Local' && (!isset($_SESSION['id']) || !hasModulePermission('Report', 'Public', ['export_excel']))) {
+            http_response_code(403);
+            exit;
+        }
     }else{
         $reportStatus = getRequestValue('status');
     }
@@ -336,15 +340,15 @@ if($query->num_rows > 0){
             if (!hasModulePermission('Report', $reportStatus, ['include_price'])){
                 $lineData = array_merge(
                     array($row['transaction_id'], $row['weight_type'], $row['transaction_date'], $row['lorry_plate_no1']),
-                    ($row['transaction_status'] == 'Sales' ? array($row['tin_no'], $row['id_no'], $row['id_type']) : array()),
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? array($row['tin_no'], $row['id_no'], $row['id_type']) : array()),
                     array($row['customer_type'], $row['customer_code'], $row['customer_name'], $row['supplier_code'], $row['supplier_name'], 
-                    ($row['transaction_status'] == 'Sales' ? $row['product_code'] : $row['raw_mat_code']), 
-                    ($row['transaction_status'] == 'Sales' ? $row['product_name'] : $row['raw_mat_name']), 
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? $row['product_code'] : $row['raw_mat_code']),
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? $row['product_name'] : $row['raw_mat_name']),
                     $row['product_description'], $row['destination_code'], $row['destination'], $row['transporter_code'], 
                     $row['transporter'], $exDel, $row['batch_drum'], $row['purchase_order'], $row['delivery_no'], 
                     number_format((float)$row['gross_weight1'] / 1000, 2, '.', ''), number_format((float)$row['tare_weight1'] / 1000, 2, '.', ''), 
                     number_format((float)$row['nett_weight1'] / 1000, 2, '.', ''), 
-                    ($row['transaction_status'] == 'Sales' ? number_format((float)$row['order_weight'] / 1000, 2, '.', '') : number_format((float)$row['supplier_weight'] / 1000, 2, '.', '')), 
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? number_format((float)$row['order_weight'] / 1000, 2, '.', '') : number_format((float)$row['supplier_weight'] / 1000, 2, '.', '')),
                     number_format((float)$row['weight_different'] / 1000, 2, '.', ''), $row['gross_weight1_date'], $row['tare_weight1_date'], 
                     $row['manual_weight'], $row['is_cancel'], ($row['is_edit'] ?? 'N'), ($row['edit_reason'] ?? ''), $row['plant_code'], $row['plant_name'], $row['created_by'], $row['remarks'])
                 );
@@ -354,7 +358,7 @@ if($query->num_rows > 0){
                 $totalPrice = 0.0;
 
                 if($row['purchase_order'] != null && $row['purchase_order'] != '' && $row['purchase_order'] != '-'){
-                    if($row['transaction_status'] == 'Sales'){
+                    if(in_array($row['transaction_status'], ['Sales', 'LocalSO'], true)){
                         $stmt = $db->prepare("SELECT * FROM Sales_Order WHERE order_no = ? AND product_code = ? AND plant_code = ?");
                         $stmt->bind_param('sss', $row['purchase_order'], $row['product_code'], $row['plant_code']);
                         $stmt->execute();
@@ -384,15 +388,15 @@ if($query->num_rows > 0){
 
                 $lineData = array_merge(
                     array($row['transaction_id'], $row['weight_type'], $row['transaction_date'], $row['lorry_plate_no1']),
-                    ($row['transaction_status'] == 'Sales' ? array($row['tin_no'], $row['id_no'], $row['id_type']) : array()),
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? array($row['tin_no'], $row['id_no'], $row['id_type']) : array()),
                     array($row['customer_type'], $row['customer_code'], $row['customer_name'], $row['supplier_code'], $row['supplier_name'], 
-                    ($row['transaction_status'] == 'Sales' ? $row['product_code'] : $row['raw_mat_code']), 
-                    ($row['transaction_status'] == 'Sales' ? $row['product_name'] : $row['raw_mat_name']), 
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? $row['product_code'] : $row['raw_mat_code']),
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? $row['product_name'] : $row['raw_mat_name']),
                     $row['product_description'], $row['destination_code'], $row['destination'], $row['transporter_code'], 
                     $row['transporter'], $exDel, $row['batch_drum'], $row['purchase_order'], $row['delivery_no'], 
                     number_format((float)$row['gross_weight1'] / 1000, 2, '.', ''), number_format((float)$row['tare_weight1'] / 1000, 2, '.', ''), 
                     number_format((float)$row['nett_weight1'] / 1000, 2, '.', ''), 
-                    ($row['transaction_status'] == 'Sales' ? number_format((float)$row['order_weight'] / 1000, 2, '.', '') : number_format((float)$row['supplier_weight'] / 1000, 2, '.', '')), 
+                    (in_array($row['transaction_status'], ['Sales', 'Local', 'LocalSO'], true) ? number_format((float)$row['order_weight'] / 1000, 2, '.', '') : number_format((float)$row['supplier_weight'] / 1000, 2, '.', '')),
                     number_format((float)$row['weight_different'] / 1000, 2, '.', ''), $row['gross_weight1_date'], $row['tare_weight1_date'], 
                     $row['manual_weight'], $row['is_cancel'], ($row['is_edit'] ?? 'N'), ($row['edit_reason'] ?? ''), $row['plant_code'], $row['plant_name'], $unitPrice, $totalPrice, $row['created_by'], $row['remarks'])
                 );

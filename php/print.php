@@ -2,6 +2,7 @@
 session_start();
 require_once 'db_connect.php';
 require_once 'requires/lookup.php';
+require_once 'requires/permissions.php';
 include 'phpqrcode/qrlib.php';
  
 // Filter the excel data 
@@ -59,7 +60,12 @@ if(isset($_POST['userID'], $_POST["file"])){
             $result = $select_stmt->get_result();
                 
             if ($row = $result->fetch_assoc()) {
-                $type = $row['transaction_status'];
+                if (in_array($row['transaction_status'], ['LocalSO', 'LocalPO'], true)
+                    && (!isset($_SESSION['id']) || (!hasModulePermission('Weighing', 'Public', ['print']) && !hasModulePermission('Report', 'Public', ['view'])))) {
+                    echo json_encode(['status' => 'failed', 'message' => 'Public weighing permission is required.']);
+                    exit;
+                }
+                $type = ['LocalSO' => 'Sales', 'LocalPO' => 'Purchase'][$row['transaction_status']] ?? $row['transaction_status'];
                 $customerCode = '';
                 $customerName = '';
                 $plantCode = $row['plant_code'];
@@ -122,7 +128,7 @@ if(isset($_POST['userID'], $_POST["file"])){
                     }
                 }
                 
-                if($type == 'Sales' && $complete == 'Y'){
+                if($row['transaction_status'] == 'Sales' && $complete == 'Y'){
                     if($row['delivery_no'] == null || $row['delivery_no'] == ''){
                         $deliverOrderNo = $plantCode.'/DO';
                         $queryPlant = "SELECT do_no as curcount FROM Plant WHERE plant_code='$plantCode'";

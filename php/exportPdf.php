@@ -57,7 +57,9 @@ if(isset($_POST['toDate']) && $_POST['toDate'] != null && $_POST['toDate'] != ''
 }
 
 if(isset($_POST['status']) && $_POST['status'] != null && $_POST['status'] != '' && $_POST['status'] != '-'){
-    if($_POST["file"] == 'weight'){
+    if ($_POST["file"] == 'weight' && in_array($_POST['status'], ['LocalSO', 'LocalPO'], true)) {
+        $searchQuery .= " and Weight.transaction_status = '".$_POST['status']."'";
+    } elseif($_POST["file"] == 'weight'){
         if($_POST['status'] == 'Sales'){
             //$searchQuery .= " and Weight.transaction_status = '".$_POST['status']."' AND Weight.product_code <> '501A-011'";
             $searchQuery .= " and Weight.transaction_status = '".$_POST['status']."'";
@@ -71,7 +73,7 @@ if(isset($_POST['status']) && $_POST['status'] != null && $_POST['status'] != ''
         $searchQuery .= " and count.transaction_status = '".$_POST['status']."'";
     }	
 
-    if ($_POST['status'] == 'Local'){
+    if (in_array($_POST['status'], ['Local', 'LocalSO', 'LocalPO'], true)){
         $reportStatus = 'Public';
     }else{
         $reportStatus = $_POST['status'];
@@ -1589,7 +1591,7 @@ if(isset($_POST["file"])){
                     }
 
                     // Sales and Public records hold customer / product, Purchase records hold supplier / raw material
-                    $isSalesReport = ($_POST['status'] == 'Sales' || $_POST['status'] == 'Local');
+                    $isSalesReport = (in_array($_POST['status'], ['Sales', 'Local', 'LocalSO'], true));
                     $buildSection = function ($title, $rows, $isCancelSection) use ($isSalesReport) {
                         $section = '<h4 style="font-family: sans-serif; margin: 20px 0 8px 0;">' . $title . ' (' . count($rows) . ')</h4>
                                     <table style="width:100%;">

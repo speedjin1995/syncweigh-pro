@@ -159,7 +159,7 @@ else{
                                                         <div class="mb-3">
                                                             <label for="statusSearch" class="form-label">Status</label>
                                                             <select id="statusSearch" class="form-select select2">
-                                                                <option value="Local">Public</option>
+                                                                <option value="Local">Public</option><option value="LocalSO">Public (SO)</option><option value="LocalPO">Public (PO)</option>
                                                             </select>
                                                         </div>
                                                     </div><!--end col-->
@@ -628,7 +628,7 @@ else{
         $('#statusSearch').on('change', function(){
             var status = $(this).val();
 
-            if (status == 'Purchase' || status == 'Local'){
+            if (status == 'LocalPO'){
                 // Hide & reset customer then show supplier
                 $('#customerSearchDisplay').hide();
                 $('#customerSearchDisplay').find('#customerNoSearch').val('-').trigger('change');

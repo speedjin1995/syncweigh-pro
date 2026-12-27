@@ -32,7 +32,7 @@ if($_POST['toDate'] != null && $_POST['toDate'] != ''){
 }
 
 if($_POST['status'] != null && $_POST['status'] != '' && $_POST['status'] != '-'){
-	$searchQuery .= " and transaction_status = '".$_POST['status']."'";
+	$searchQuery .= " and transaction_status = '".mysqli_real_escape_string($db, $_POST['status'])."'";
 }
 
 if($_POST['customer'] != null && $_POST['customer'] != '' && $_POST['customer'] != '-'){
@@ -75,12 +75,15 @@ if($_POST['batchDrum'] != null && $_POST['batchDrum'] != '' && $_POST['batchDrum
 	$searchQuery .= " and batch_drum = '".$_POST['batchDrum']."'";
 }
 // Restrict normal user to only see non-local transactions
+if (!isset($_SESSION['id']) || !hasModulePermission('Weighing', 'Public', ['view'])) {
+  $searchQuery .= " and transaction_status NOT IN ('LocalSO', 'LocalPO')";
+}
 if ($_SESSION["roles"] != 'ADMIN' && $_SESSION["roles"] != 'SADMIN' && $_SESSION["roles"] != 'MANAGER') {
-  $searchQuery .= " and transaction_status != 'Local'";
+  $searchQuery .= " and transaction_status NOT IN ('Local', 'LocalSO', 'LocalPO')";
 }
 
 if($searchValue != ''){
-  $searchQuery = " and (transaction_id like '%".$searchValue."%' or lorry_plate_no1 like '%".$searchValue."%')";
+  $searchQuery .= " and (transaction_id like '%".$searchValue."%' or lorry_plate_no1 like '%".$searchValue."%')";
 }
 
 $salesPendingCount = 0;
@@ -170,9 +173,9 @@ while($countRow = mysqli_fetch_assoc($countQuery)) {
 
 ## Fetch records
 if ($columnName == 'product') {
-  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'WIP') THEN CONCAT(product_code, ' - ', product_name) ELSE CONCAT(raw_mat_code, ' - ', raw_mat_name) END";
+  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'LocalSO', 'WIP') THEN CONCAT(product_code, ' - ', product_name) ELSE CONCAT(raw_mat_code, ' - ', raw_mat_name) END";
 } elseif ($columnName == 'customer') {
-  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'WIP') THEN customer_name ELSE supplier_name END";
+  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'LocalSO', 'WIP') THEN customer_name ELSE supplier_name END";
 }
 
 $empQuery = "select * from Weight where status = '0' and is_cancel = 'N'".$searchQuery."order by ".$columnName." ".$columnSortOrder." limit ".$row.",".$rowperpage;
@@ -201,10 +204,10 @@ while($row = mysqli_fetch_assoc($empRecords)) {
     "agent_name"=>$row['agent_name'],
     "supplier_code"=>$row['supplier_code'],
     "supplier_name"=>$row['supplier_name'],
-    "customer"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' || $row['transaction_status'] == 'WIP' ? $row['customer_name'] : $row['supplier_name']),
-    "product"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' || $row['transaction_status'] == 'WIP' ? $row['product_code']. ' - ' .$row['product_name'] : $row['raw_mat_code']. ' - ' .$row['raw_mat_name']),
-    "product_code"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' || $row['transaction_status'] == 'WIP' ? $row['product_code'] : $row['raw_mat_code']),
-    "product_name"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' || $row['transaction_status'] == 'WIP' ? $row['product_name'] : $row['raw_mat_name']),
+    "customer"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) || $row['transaction_status'] == 'WIP' ? $row['customer_name'] : $row['supplier_name']),
+    "product"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) || $row['transaction_status'] == 'WIP' ? $row['product_code']. ' - ' .$row['product_name'] : $row['raw_mat_code']. ' - ' .$row['raw_mat_name']),
+    "product_code"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) || $row['transaction_status'] == 'WIP' ? $row['product_code'] : $row['raw_mat_code']),
+    "product_name"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) || $row['transaction_status'] == 'WIP' ? $row['product_name'] : $row['raw_mat_name']),
     "container_no"=>$row['container_no'],
     "invoice_no"=>$row['invoice_no'],
     "purchase_order"=>$row['purchase_order'],

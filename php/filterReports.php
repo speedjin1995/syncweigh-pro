@@ -15,6 +15,9 @@ $searchValue = mysqli_real_escape_string($db,$_POST['search']['value']); // Sear
 
 ## Search 
 $searchQuery = "";
+if (!isset($_SESSION['id']) || !hasModulePermission('Report', 'Public', ['view'])) {
+  $searchQuery .= " and transaction_status NOT IN ('LocalSO', 'LocalPO')";
+}
 
 // Report screens that pass includeCancel = 'Y' also list cancelled records
 $cancelCondition = (isset($_POST['includeCancel']) && $_POST['includeCancel'] == 'Y') ? "" : " AND is_cancel <> 'Y'";
@@ -22,7 +25,7 @@ $cancelCondition = (isset($_POST['includeCancel']) && $_POST['includeCancel'] ==
 if($_POST['fromDate'] != null && $_POST['fromDate'] != ''){
   $dateTime = DateTime::createFromFormat('d-m-Y H:i', $_POST['fromDate']);
   $fromDateTime = $dateTime->format('Y-m-d H:i:00');
-  $searchQuery = " and tare_weight1_date >= '".$fromDateTime."'";
+  $searchQuery .= " and tare_weight1_date >= '".$fromDateTime."'";
 }
 
 if($_POST['toDate'] != null && $_POST['toDate'] != ''){
@@ -32,7 +35,7 @@ if($_POST['toDate'] != null && $_POST['toDate'] != ''){
 }
 
 if($_POST['status'] != null && $_POST['status'] != '' && $_POST['status'] != '-'){
-	$searchQuery .= " and transaction_status = '".$_POST['status']."'";
+	$searchQuery .= " and transaction_status = '".mysqli_real_escape_string($db, $_POST['status'])."'";
 }
 
 if (!empty($_POST['customer']) && is_array($_POST['customer'])) {
@@ -96,12 +99,12 @@ if($_POST['batchDrum'] != null && $_POST['batchDrum'] != '' && $_POST['batchDrum
 }
 
 if($searchValue != ''){
-  $searchQuery = " and (transaction_id like '%".$searchValue."%' or lorry_plate_no1 like '%".$searchValue."%')";
+  $searchQuery .= " and (transaction_id like '%".$searchValue."%' or lorry_plate_no1 like '%".$searchValue."%')";
 }
 
 $allQuery = "select count(*) as allcount from Weight where is_complete = 'Y'".$cancelCondition;
 // if($_SESSION["roles"] != 'ADMIN' && $_SESSION["roles"] != 'SADMIN'){
-if (($_POST['status'] == 'Sales' && !hasModulePermission('Report', 'Sales', ['view_all_plants'])) || ($_POST['status'] == 'Purchase' && !hasModulePermission('Report', 'Purchase', ['view_all_plants'])) || ($_POST['status'] == 'Local' && !hasModulePermission('Report', 'Public', ['view_all_plants']))){
+if (($_POST['status'] == 'Sales' && !hasModulePermission('Report', 'Sales', ['view_all_plants'])) || ($_POST['status'] == 'Purchase' && !hasModulePermission('Report', 'Purchase', ['view_all_plants'])) || (in_array($_POST['status'], ['Local', 'LocalSO', 'LocalPO'], true) && !hasModulePermission('Report', 'Public', ['view_all_plants']))){
   $username = implode("', '", $_SESSION["plant"]);
   $allQuery = "select count(*) as allcount from Weight where is_complete = 'Y'".$cancelCondition." and plant_code IN ('$username')";
 }
@@ -113,7 +116,7 @@ $totalRecords = $records['allcount'];
 ## Total number of record with filtering
 $filteredQuery = "select count(*) as allcount from Weight where is_complete = 'Y'".$cancelCondition.$searchQuery;
 // if($_SESSION["roles"] != 'ADMIN' && $_SESSION["roles"] != 'SADMIN'){
-if (($_POST['status'] == 'Sales' && !hasModulePermission('Report', 'Sales', ['view_all_plants'])) || ($_POST['status'] == 'Purchase' && !hasModulePermission('Report', 'Purchase', ['view_all_plants'])) || ($_POST['status'] == 'Local' && !hasModulePermission('Report', 'Public', ['view_all_plants']))){
+if (($_POST['status'] == 'Sales' && !hasModulePermission('Report', 'Sales', ['view_all_plants'])) || ($_POST['status'] == 'Purchase' && !hasModulePermission('Report', 'Purchase', ['view_all_plants'])) || (in_array($_POST['status'], ['Local', 'LocalSO', 'LocalPO'], true) && !hasModulePermission('Report', 'Public', ['view_all_plants']))){
   $username = implode("', '", $_SESSION["plant"]);
   $filteredQuery = "select count(*) as allcount from Weight where is_complete = 'Y'".$cancelCondition." and plant_code IN ('$username')".$searchQuery;
 }
@@ -124,17 +127,17 @@ $totalRecordwithFilter = $records['allcount'];
 
 ## Map computed columns to SQL expressions
 if ($columnName == 'customer') {
-  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local') THEN customer_name ELSE supplier_name END";
+  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'LocalSO') THEN customer_name ELSE supplier_name END";
 } elseif ($columnName == 'product_code') {
-  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local') THEN product_code ELSE raw_mat_code END";
+  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'LocalSO') THEN product_code ELSE raw_mat_code END";
 } elseif ($columnName == 'product_name') {
-  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local') THEN product_name ELSE raw_mat_name END";
+  $columnName = "CASE WHEN transaction_status IN ('Sales', 'Local', 'LocalSO') THEN product_name ELSE raw_mat_name END";
 }
 
 ## Fetch records
 $empQuery = "select * from Weight where is_complete = 'Y'".$cancelCondition.$searchQuery."order by ".$columnName." ".$columnSortOrder." limit ".$row.",".$rowperpage;
 // if($_SESSION["roles"] != 'ADMIN' && $_SESSION["roles"] != 'SADMIN'){
-if (($_POST['status'] == 'Sales' && !hasModulePermission('Report', 'Sales', ['view_all_plants'])) || ($_POST['status'] == 'Purchase' && !hasModulePermission('Report', 'Purchase', ['view_all_plants'])) || ($_POST['status'] == 'Local' && !hasModulePermission('Report', 'Public', ['view_all_plants']))){
+if (($_POST['status'] == 'Sales' && !hasModulePermission('Report', 'Sales', ['view_all_plants'])) || ($_POST['status'] == 'Purchase' && !hasModulePermission('Report', 'Purchase', ['view_all_plants'])) || (in_array($_POST['status'], ['Local', 'LocalSO', 'LocalPO'], true) && !hasModulePermission('Report', 'Public', ['view_all_plants']))){
   $username = implode("', '", $_SESSION["plant"]);
   $empQuery = "select * from Weight where is_complete = 'Y'".$cancelCondition." and plant_code IN ('$username')".$searchQuery."order by ".$columnName." ".$columnSortOrder." limit ".$row.",".$rowperpage;
 }
@@ -159,7 +162,7 @@ while($row = mysqli_fetch_assoc($empRecords)) {
   $data[] = array( 
     "id"=>$row['id'],
     "transaction_id"=>$row['transaction_id'],
-    "transaction_status"=>($row['transaction_status'] == 'Local' ? 'Public' : $row['transaction_status']),
+    "transaction_status"=>(['Local' => 'Public', 'LocalSO' => 'Public (SO)', 'LocalPO' => 'Public (PO)'][$row['transaction_status']] ?? $row['transaction_status']),
     "weight_type"=>$row['weight_type'],
     "transaction_date"=>$row['transaction_date'],
     "lorry_plate_no1"=>$row['lorry_plate_no1'],
@@ -169,9 +172,9 @@ while($row = mysqli_fetch_assoc($empRecords)) {
     "customer_name"=>$row['customer_name'],
     "supplier_code"=>$row['supplier_code'],
     "supplier_name"=>$row['supplier_name'],
-    "customer"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' ? $row['customer_name'] : $row['supplier_name']),
-    "product_code"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' ? $row['product_code'] : $row['raw_mat_code']), 
-    "product_name"=>($row['transaction_status'] == 'Sales' || $row['transaction_status'] == 'Local' ? $row['product_name'] : $row['raw_mat_name']), 
+    "customer"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) ? $row['customer_name'] : $row['supplier_name']),
+    "product_code"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) ? $row['product_code'] : $row['raw_mat_code']),
+    "product_name"=>($row['transaction_status'] == 'Sales' || in_array($row['transaction_status'], ['Local', 'LocalSO'], true) ? $row['product_name'] : $row['raw_mat_name']),
     "container_no"=>$row['container_no'],
     "invoice_no"=>$row['invoice_no'],
     "purchase_order"=>$row['purchase_order'],

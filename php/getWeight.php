@@ -207,10 +207,15 @@ if(isset($_POST['userID'])){
                 $message = array();
                 
                 while ($row = $result->fetch_assoc()) {
+                    if (in_array($row['transaction_status'], ['LocalSO', 'LocalPO'], true)
+                        && (!isset($_SESSION['id']) || !hasModulePermission('Weighing', 'Public', ['view']))) {
+                        echo json_encode(['status' => 'failed', 'message' => 'Public weighing permission is required.']);
+                        exit;
+                    }
                     if ($format == 'EXPANDABLE'){
                         $message['id'] = $row['id'];
 
-                        if ($row['transaction_status'] == 'Purchase'){
+                        if (in_array($row['transaction_status'], ['Purchase', 'LocalPO'], true)){
                             if ($customer_stmt = $db->prepare("SELECT * FROM Supplier WHERE supplier_code=? AND status = '0'")) {
                                 $customer_stmt->bind_param('s', $row['supplier_code']);
                                 $customer_stmt->execute();
@@ -460,7 +465,7 @@ if(isset($_POST['userID'])){
                         $message['sales_order_status'] = '';
                         $message['sales_order_closed'] = false;
                         $message['sales_order_days_closed'] = null;
-                        if ($row['transaction_status'] == 'Sales') {
+                        if (in_array($row['transaction_status'], ['Sales', 'LocalSO'], true)) {
                             if ($so_stmt = $db->prepare("SELECT status, DATEDIFF(NOW(), closed_date) AS days_closed FROM Sales_Order WHERE order_no=? AND customer_code=? AND product_code=? AND deleted='0' LIMIT 1")) {
                                 $so_stmt->bind_param('sss', $row['purchase_order'], $row['customer_code'], $row['product_code']);
                                 $so_stmt->execute();
@@ -479,7 +484,7 @@ if(isset($_POST['userID'])){
                         $message['purchase_order_status'] = '';
                         $message['purchase_order_closed'] = false;
                         $message['purchase_order_days_closed'] = null;
-                        if ($row['transaction_status'] == 'Purchase') {
+                        if (in_array($row['transaction_status'], ['Purchase', 'LocalPO'], true)) {
                             if ($po_stmt = $db->prepare("SELECT status, DATEDIFF(NOW(), closed_date) AS days_closed FROM Purchase_Order WHERE po_no=? AND supplier_code=? AND raw_mat_code=? AND deleted='0' LIMIT 1")) {
                                 $po_stmt->bind_param('sss', $row['purchase_order'], $row['supplier_code'], $row['raw_mat_code']);
                                 $po_stmt->execute();

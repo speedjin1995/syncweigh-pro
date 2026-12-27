@@ -201,7 +201,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                                                                 <option value="Purchase">Purchase</option>
                                                                 <?php
                                                                     if(hasModulePermission('Weighing', 'Public', ['view'])){
-                                                                       echo '<option value="Local">Public</option>';
+                                                                       echo '<option value="Local">Public</option><option value="LocalSO">Public (SO)</option><option value="LocalPO">Public (PO)</option>';
                                                                     }
                                                                 ?>
                                                                 <option value="WIP">WIP</option>
@@ -895,7 +895,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
         $('#statusSearch').on('change', function(){
             var status = $(this).val();
 
-            if (status == 'Purchase'){
+            if (['Purchase', 'LocalPO'].includes(status)){
                 // Hide & reset customer then show supplier
                 $('#customerSearchDisplay').hide();
                 $('#customerSearchDisplay').find('#customerNoSearch').val('-').trigger('change');
@@ -1450,7 +1450,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                     data: 'transaction_id',
                     class: 'transaction-column'
                 },
-                { data: 'transaction_status' },
+                { data: 'transaction_status', render: function (status) { return ({Local: 'Public', LocalSO: 'Public (SO)', LocalPO: 'Public (PO)'})[status] || status; } },
                 { data: 'customer' },
                 { data: 'lorry_plate_no1' },
                 { data: 'product' },
@@ -1467,7 +1467,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                     class: 'action-button',
                     orderable: false,
                     render: function (data, type, row) {
-                        var transactionKey = (row.transaction_status == 'Local') ? 'Public' : row.transaction_status;
+                        var transactionKey = (['Local', 'LocalSO', 'LocalPO'].includes(row.transaction_status)) ? 'Public' : row.transaction_status;
                         var buttons = `<div class="row g-1 d-flex">`;
 
                         if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('edit'))) {
@@ -1573,7 +1573,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                 <p><strong>DESTINATION NAME:</strong> ${row.destination}</p>
                 <p><strong>SITE NAME:</strong> ${row.site_name}</p>
                 <p><strong>PLANT NAME:</strong> ${row.plant_name}</p>`;
-                if (row.transaction_status == 'Purchase'){
+                if (['Purchase', 'LocalPO'].includes(row.transaction_status)){
                     returnString += `<p><strong>RAW MATERIAL NAME:</strong> ${row.product_rawmat_name}</p>`;
                 }else{
                     returnString += `<p><strong>PRODUCT NAME:</strong> ${row.product_rawmat_name}</p>`;
@@ -1587,7 +1587,7 @@ if (hasPermission('Weighing', ['view_all_plants'])){
                 <p><strong>INVOICE NO:</strong> ${row.invoice_no}</p>
                 <p><strong>DELIVERY NO:</strong> ${row.delivery_no}</p>`;
 
-                if (row.transaction_status == 'Purchase'){
+                if (['Purchase', 'LocalPO'].includes(row.transaction_status)){
                     returnString += `<p><strong>PURCHASE ORDER:</strong> ${row.purchase_order}</p>`;
                 }else{
                     returnString += `<p><strong>SALE ORDER:</strong> ${row.purchase_order}</p>`;

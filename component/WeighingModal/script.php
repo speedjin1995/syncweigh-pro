@@ -147,7 +147,7 @@
             var completed = 'N';
             var pass = true;
 
-            if($('#transactionStatus').val() == "Purchase"){
+            if(['Purchase', 'LocalPO'].includes($('#transactionStatus').val())){
                 trueWeight = parseFloat($('#addModal').find('#supplierWeight').val());
             }
             else{
@@ -248,7 +248,7 @@
             else if($('#customerType').val() == 'Normal' && pass == true){
                 var salesOrder = $('#addModal').find('#salesOrder').val();
                 
-                if (salesOrder == '-' && $('#transactionStatus').val() == "Sales") {
+                if (salesOrder == '-' && ['Sales', 'LocalSO'].includes($('#transactionStatus').val())) {
                     showAppAlert('Sales Order must be filled');
                     return;
                 } else {
@@ -331,7 +331,7 @@
             var completed = 'N';
             var pass = true;
 
-            if($('#transactionStatus').val() == "Purchase"){
+            if(['Purchase', 'LocalPO'].includes($('#transactionStatus').val())){
                 trueWeight = parseFloat($('#addModal').find('#supplierWeight').val());
             }
             else{
@@ -453,7 +453,7 @@
             var completed = 'N';
             var pass = true;
 
-            if($('#transactionStatus').val() == "Purchase"){
+            if(['Purchase', 'LocalPO'].includes($('#transactionStatus').val())){
                 trueWeight = parseFloat($('#addModal').find('#supplierWeight').val());
             }
             else{
@@ -554,7 +554,7 @@
             else if($('#customerType').val() == 'Normal' && pass == true){
                 var salesOrder = $('#addModal').find('#salesOrder').val();
                 
-                if (salesOrder == '-' && $('#transactionStatus').val() == "Sales") {
+                if (salesOrder == '-' && ['Sales', 'LocalSO'].includes($('#transactionStatus').val())) {
                     showAppAlert('Sales Order must be filled');
                     return;
                 } else {
@@ -610,7 +610,7 @@
             setClosedOrderSubmissionState(false);
             $('#addModal').find('#transactionId').val("");
             filterTransactionStatus('create');
-            $('#addModal').find('#transactionStatus').val("Sales").trigger('change').prop('disabled', false); // Enable changing transaction status on add new
+            $('#addModal').find('#transactionStatus').prop('selectedIndex', 0).trigger('change').prop('disabled', false); // Enable changing transaction status on add new
             $('#addModal').find('input[name="transactionStatus"]').remove(); // remove hidden input if exists
             $('#addModal').find('#weightType').val("Normal").trigger('change');
             $('#addModal').find('#customerType').val("Normal").trigger('change');
@@ -754,7 +754,7 @@
 
         $('#customerType').on('change', function(){
             var transactionStatus = $('#addModal').find('#transactionStatus').val();
-            if (transactionStatus == 'Purchase'){
+            if (['Purchase', 'LocalPO'].includes(transactionStatus)){
                 $('#unitPriceDisplay').hide();
                 $('#subTotalPriceDisplay').hide();
                 $('#sstDisplay').hide();
@@ -762,7 +762,7 @@
             }else{
                 if($(this).val() == "Cash")
                 {
-                    if (transactionStatus == 'Sales'){
+                    if (['Sales', 'LocalSO'].includes(transactionStatus)){
                         $('#unitPriceDisplay').show();
                         $('#unitPrice').prop('required',true);
                         $('#subTotalPriceDisplay').show();
@@ -930,7 +930,7 @@
                             }
                         } */   
                         
-                        /*if (transactionStatus == 'Purchase'){
+                        /*if (['Purchase', 'LocalPO'].includes(transactionStatus)){
                             var purchaseOrder = $('#addModal').find('#purchaseOrder').val();
 
                             if(!purchaseOrder && !soPoTag && !addNewTag && $('#addModal').find('#supplierName').val()){
@@ -1025,7 +1025,7 @@
         $('#vehiclePlateNo1').on('change', function(){
             //var tare = $('#vehiclePlateNo1 :selected').data('weight') ? parseFloat($('#vehiclePlateNo1 :selected').data('weight')) : 0;
         
-            //if($('#transactionStatus').val() == "Purchase" || $(this).val() == "Local"){
+            //if(['Purchase', 'LocalPO'].includes($('#transactionStatus').val()) || $(this).val() == "Local"){
                 //$('#grossIncoming').val(parseFloat(tare).toFixed(0));
                 //$('#grossIncoming').trigger('keyup');
             /*}
@@ -1139,7 +1139,7 @@
                                 }
                             }*/   
                             
-                            /*if (transactionStatus == 'Purchase'){
+                            /*if (['Purchase', 'LocalPO'].includes(transactionStatus)){
                                 var purchaseOrder = $('#addModal').find('#purchaseOrder').val();
 
                                 if(!purchaseOrder && !soPoTag && !addNewTag && $('#addModal').find('#supplierName').val()){
@@ -1205,7 +1205,7 @@
         $('#vehiclePlateNo2').on('change', function(){
             //var tare = $('#vehiclePlateNo2 :selected').data('weight') ? parseFloat($('#vehiclePlateNo2 :selected').data('weight')) : 0;
         
-            //if($('#transactionStatus').val() == "Purchase" || $(this).val() == "Local"){
+            //if(['Purchase', 'LocalPO'].includes($('#transactionStatus').val()) || $(this).val() == "Local"){
                 //$('#grossIncoming2').val(parseFloat(tare).toFixed(0));
                 //$('#grossIncoming2').trigger('keyup');
             /*}
@@ -1301,10 +1301,10 @@
             var prodRawCode = '';
             var type = '';
             var prodRawId = '';
-            if(transactionStatus == 'Sales'){
+            if(['Sales', 'LocalSO'].includes(transactionStatus)){
                 prodRawId = $('#addModal').find('#productName :selected').data('id');
                 type = 'SO';
-            }else if (transactionStatus == 'Purchase'){
+            }else if (['Purchase', 'LocalPO'].includes(transactionStatus)){
                 prodRawId = $('#addModal').find('#rawMaterialName :selected').data('id');
                 type = 'PO';
             }
@@ -1339,7 +1339,7 @@
             var nett1 = $(this).val() ? parseFloat($(this).val()) : 0;
             var nett2 = 0;
 
-            if($('#transactionStatus').val() == "Purchase"){
+            if(['Purchase', 'LocalPO'].includes($('#transactionStatus').val())){
                 nett2 = parseFloat($('#addModal').find('#supplierWeight').val());
             }
             else{
@@ -1454,9 +1454,9 @@
 
         $('#transactionStatus').on('change', function(){
             var customerType = $('#addModal').find('#customerType').val();
-            var transactionKey = ($(this).val() == 'Local') ? 'Public' : $(this).val();
+            var transactionKey = (['Local', 'LocalSO', 'LocalPO'].includes($(this).val())) ? 'Public' : $(this).val();
 
-            if($(this).val() == "Purchase"){
+            if(['Purchase', 'LocalPO'].includes($(this).val())){
                 $('#divWeightDifference').show();
                 $('#divSupplierWeight').show();
                 $('#addModal').find('#orderWeight').val("");
@@ -1472,7 +1472,7 @@
                     $('#doDisplay').show();
                 }
                 
-                if ($(this).val() == "Purchase"){
+                if (['Purchase', 'LocalPO'].includes($(this).val())){
                     $('#divPurchaseOrder').find('label[for="purchaseOrder"]').text('Purchase Order');
                     // $('#divPurchaseOrder').find('#purchaseOrder').attr('placeholder', 'Purchase Order');
                     
@@ -1569,7 +1569,7 @@
                 $('#addModal').find('#orderWeight').val("0");
                 $('#addModal').find('#supplierWeight').val("");
 
-                if ($(this).val() == "Sales"){
+                if (['Sales', 'LocalSO'].includes($(this).val())){
                     $('#weightDifference').val(0);
                     $('#divWeightDifference').hide();
                 }else{
@@ -1978,9 +1978,9 @@
             }
 
             /*var transactionStatus = $('#addModal').find('#transactionStatus').val();
-            if (transactionStatus == 'Sales'){
+            if (['Sales', 'LocalSO'].includes(transactionStatus)){
                 $('#addModal').find('#productName').trigger('change');
-            }else if(transactionStatus == 'Purchase'){
+            }else if(['Purchase', 'LocalPO'].includes(transactionStatus)){
                 $('#addModal').find('#rawMaterialName').trigger('change');
             }*/
         });
@@ -2355,7 +2355,7 @@
         //     var unit = $('#orderWeightUnitId').val();
         //     = '';
 
-        //     if (transactionStatus == 'Purchase'){
+        //     if (['Purchase', 'LocalPO'].includes(transactionStatus)){
         //         prodRawMatCode = $('#rawMaterialName :selected').data('id');
         //     }else{
         //         prodRawMatCode = $('#productName :selected').data('id');
@@ -2381,7 +2381,7 @@
         //     }else{
         //         // Call to backend to get conversion rate
         //         if (value && prodRawMatCode){
-        //             if (transactionStatus == 'Purchase'){
+        //             if (['Purchase', 'LocalPO'].includes(transactionStatus)){
         //                 $.post('php/getProdRawMatUOM.php', {userID: prodRawMatCode, type: 'PO'}, function(data)
         //                 {
         //                     var obj = JSON.parse(data);
@@ -2574,7 +2574,10 @@
         var weighing = permissions['Weighing'] || {};
         transactionStatusOption.each(function() {
             var val = $(this).val();
-            var permKey = (val === 'Local') ? 'Public' : val;
+            if (val === 'Local' && currentVal !== 'Local') {
+                return;
+            }
+            var permKey = (['Local', 'LocalSO', 'LocalPO'].includes(val)) ? 'Public' : val;
             if (isSADMIN || (weighing[permKey] && weighing[permKey].includes(action)) || val === currentVal) {
                 $select.append($(this).clone());
             }
@@ -2586,7 +2589,7 @@
         if (productRawMatId && transactionStatus) {
             $('#spinnerLoading').show();
 
-            var url = transactionStatus === 'Purchase'
+            var url = ['Purchase', 'LocalPO'].includes(transactionStatus)
                 ? 'php/getRawMaterial.php'
                 : 'php/getProduct.php';
 
@@ -2643,7 +2646,7 @@
     }
 
     function updateSalesRepresentativeRequirement() {
-        var required = $('#transactionStatus').val() === 'Sales' && $('#salesOrder').val() === 'Pending SO verification';
+        var required = ['Sales', 'LocalSO'].includes($('#transactionStatus').val()) && $('#salesOrder').val() === 'Pending SO verification';
         $('#agentRequired').toggleClass('d-none', !required);
         $('#agent').attr('aria-required', required ? 'true' : 'false');
         $('#agent').next('.select2').find('[role="combobox"]').attr('aria-required', required ? 'true' : 'false');
@@ -2805,12 +2808,12 @@
 
         var nettWeight = $('#addModal').find('#nettWeight').val();
         var transactionStatus = $('#addModal').find('#transactionStatus').val();
-        var purchaseOrder = (transactionStatus == 'Sales' ? $('#addModal').find('#salesOrder').val() : $('#addModal').find('#purchaseOrder').val());
-        var customerSupplier = (transactionStatus == 'Sales' ? $('#addModal').find('#customerName').val() : $('#addModal').find('#supplierName').val());
-        var product = (transactionStatus == 'Sales' ? $('#addModal').find('#productName').val() : $('#addModal').find('#rawMaterialName').val());
+        var purchaseOrder = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#salesOrder').val() : $('#addModal').find('#purchaseOrder').val());
+        var customerSupplier = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#customerName').val() : $('#addModal').find('#supplierName').val());
+        var product = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#productName').val() : $('#addModal').find('#rawMaterialName').val());
         var transporter = $('#addModal').find('#transporterCode').val();
         var destination = $('#addModal').find('#destinationCode').val();
-        var product = (transactionStatus == 'Sales' ? $('#addModal').find('#orderWeight').val() : $('#addModal').find('#supplierWeight').val());
+        var product = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#orderWeight').val() : $('#addModal').find('#supplierWeight').val());
 
         var msg = 
         "Purchase Order: " + purchaseOrder + "\n" +
@@ -2867,12 +2870,12 @@
 
         var nettWeight = $('#addModal').find('#nettWeight').val();
         var transactionStatus = $('#addModal').find('#transactionStatus').val();
-        var purchaseOrder = (transactionStatus == 'Sales' ? $('#addModal').find('#salesOrder').val() : $('#addModal').find('#purchaseOrder').val());
-        var customerSupplier = (transactionStatus == 'Sales' ? $('#addModal').find('#customerName').val() : $('#addModal').find('#supplierName').val());
-        var product = (transactionStatus == 'Sales' ? $('#addModal').find('#productName').val() : $('#addModal').find('#rawMaterialName').val());
+        var purchaseOrder = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#salesOrder').val() : $('#addModal').find('#purchaseOrder').val());
+        var customerSupplier = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#customerName').val() : $('#addModal').find('#supplierName').val());
+        var product = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#productName').val() : $('#addModal').find('#rawMaterialName').val());
         var transporter = $('#addModal').find('#transporterCode').val();
         var destination = $('#addModal').find('#destinationCode').val();
-        var product = (transactionStatus == 'Sales' ? $('#addModal').find('#orderWeight').val() : $('#addModal').find('#supplierWeight').val());
+        var product = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#orderWeight').val() : $('#addModal').find('#supplierWeight').val());
 
         var msg = 
         "Purchase Order: " + purchaseOrder + "\n" +
@@ -2977,12 +2980,12 @@
 
         var nettWeight = $('#addModal').find('#nettWeight').val();
         var transactionStatus = $('#addModal').find('#transactionStatus').val();
-        var purchaseOrder = (transactionStatus == 'Sales' ? $('#addModal').find('#salesOrder').val() : $('#addModal').find('#purchaseOrder').val());
-        var customerSupplier = (transactionStatus == 'Sales' ? $('#addModal').find('#customerName').val() : $('#addModal').find('#supplierName').val());
-        var product = (transactionStatus == 'Sales' ? $('#addModal').find('#productName').val() : $('#addModal').find('#rawMaterialName').val());
+        var purchaseOrder = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#salesOrder').val() : $('#addModal').find('#purchaseOrder').val());
+        var customerSupplier = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#customerName').val() : $('#addModal').find('#supplierName').val());
+        var product = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#productName').val() : $('#addModal').find('#rawMaterialName').val());
         var transporter = $('#addModal').find('#transporterCode').val();
         var destination = $('#addModal').find('#destinationCode').val();
-        var product = (transactionStatus == 'Sales' ? $('#addModal').find('#orderWeight').val() : $('#addModal').find('#supplierWeight').val());
+        var product = (['Sales', 'LocalSO'].includes(transactionStatus) ? $('#addModal').find('#orderWeight').val() : $('#addModal').find('#supplierWeight').val());
 
         var msg = 
         "Purchase Order: " + purchaseOrder + "\n" +
@@ -3056,7 +3059,7 @@
         }
 
         soPoTag = true;
-        if (transactionStatus == 'Purchase'){
+        if (['Purchase', 'LocalPO'].includes(transactionStatus)){
             var customerSupplier = $('#addModal').find('#supplierName').val();
             // var options = $('#purchaseOrder option').clone();
 
@@ -3108,7 +3111,7 @@
                 });
             }
             
-        }else if (transactionStatus == 'Sales'){
+        }else if (['Sales', 'LocalSO'].includes(transactionStatus)){
             var customerSupplier = $('#addModal').find('#customerName').val();
 
             if (isEdit){
@@ -3242,13 +3245,14 @@
                 $('#addModal').find('#idNo').val(obj.message.id_no);
                 $('#addModal').find('#idType').val(obj.message.id_type);
                 $('#addModal').find('#transactionId').val(obj.message.transaction_id);
+                filterTransactionStatus('edit', obj.message.transaction_status);
                 $('#addModal').find('#transactionStatus').val(obj.message.transaction_status).trigger('change').prop('disabled', true); // Disable changing transaction status on edit
                 $('#addModal').find('form').append('<input type="hidden" name="transactionStatus" value="' + obj.message.transaction_status + '">'); // Add hidden input to preserve transaction status to pass to backend
                 $('#addModal').find('#weightType').val(obj.message.weight_type).trigger('change');
                 $('#addModal').find('#customerType').val(obj.message.customer_type).trigger('change');
                 $('#addModal').find('#transactionDate').val(formatDate2(new Date(obj.message.transaction_date)));
 
-                if(obj.message.transaction_status == "Purchase"){
+                if(['Purchase', 'LocalPO'].includes(obj.message.transaction_status)){
                     $('#divWeightDifference').show();
                     $('#divSupplierWeight').show();
                     $('#divSupplierName').show();
@@ -3368,7 +3372,7 @@
                 
                 $('#addModal').find('#noOfDrum').val(obj.message.no_of_drum);                
 
-                if (obj.message.transaction_status == 'Purchase'){
+                if (['Purchase', 'LocalPO'].includes(obj.message.transaction_status)){
                     //$('#addModal').find('#purchaseOrder').next('.select2-container').hide();
                     //('#addModal').find('#purchaseOrderEdit').val(obj.message.purchase_order).show();
                     // Check if purchaseOrder value exist in the select tag
@@ -3459,7 +3463,7 @@
                     $('#addModal').find('#productCode').val(obj.message.product_code);*/
 
                     // Hide select and show input readonly
-                    // if (obj.message.transaction_status == 'Purchase'){
+                    // if (['Purchase', 'LocalPO'].includes(obj.message.transaction_status)){
                     //     $('#addModal').find('#purchaseOrder').next('.select2-container').hide();
                     //     $('#addModal').find('#purchaseOrderEdit').val(obj.message.purchase_order).show();
                     // }else{

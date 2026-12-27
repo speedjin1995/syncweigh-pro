@@ -16,7 +16,12 @@ $id = $_SESSION['id'];
 // Processing form data when form is submitted
 if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightType'], $_POST['transactionDate'], $_POST['grossIncoming'], $_POST['grossIncomingDate']
 , $_POST['manualWeight'], $_POST['plantCode'], $_POST['plant'], $_POST['exDel'], $_POST['loadDrum'])) {
-    if (trim($_POST['transactionStatus']) === 'Sales' && trim($_POST['salesOrder'] ?? '') === 'Pending SO verification') {
+    if (in_array(trim($_POST['transactionStatus']), ['Local', 'LocalSO', 'LocalPO'], true)
+        && (!isset($_SESSION['id']) || !hasModulePermission('Weighing', 'Public', [empty($_POST['id']) ? 'create' : 'edit']))) {
+        echo json_encode(['status' => 'failed', 'message' => 'Public weighing permission is required.']);
+        exit;
+    }
+    if (in_array(trim($_POST['transactionStatus']), ['Sales', 'LocalSO'], true) && trim($_POST['salesOrder'] ?? '') === 'Pending SO verification') {
         $salesRepresentative = $_POST['agent'] ?? '';
         if (!is_string($salesRepresentative) || in_array(trim($salesRepresentative), ['', '-'], true)) {
             echo json_encode([
@@ -89,7 +94,10 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
     }
 
     if (empty($_POST["transactionId"])) {
-        $status = $_POST['transactionStatus'];
+        $status = trim($_POST['transactionStatus']);
+        if (in_array($status, ['LocalSO', 'LocalPO'], true)) {
+            $status = 'Local';
+        }
 
 		if($update_stmt2 = $db->prepare("SELECT * FROM status WHERE status=?")){
 			$update_stmt2->bind_param('s', $status);
@@ -622,7 +630,7 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
         $idType = null;
     }
 
-    if ($transactionStatus == 'Purchase'){
+    if (in_array($transactionStatus, ['Purchase', 'LocalPO'], true)){
         if (empty($_POST["purchaseOrder"])) {
             $purchaseOrder = "-";
         } else {
@@ -669,6 +677,13 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
             $existing_weight = $existing_weight_result->fetch_assoc();
             $existing_weight_stmt->close();
 
+            $previousStatus = $existing_weight['transaction_status'] ?? null;
+            if ($previousStatus !== $transactionStatus
+                && array_intersect([$previousStatus, $transactionStatus], ['Local', 'LocalSO', 'LocalPO'])) {
+                echo json_encode(['status' => 'failed', 'message' => 'Public weighing status cannot be changed.']);
+                exit;
+            }
+
             # Editing a transaction that is already complete needs a reason and marks it as edited
             if (!empty($existing_weight) && $existing_weight['is_complete'] == 'Y') {
                 $editReasonText = strtolower($editReason ?? '');
@@ -693,7 +708,7 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
 
             $canBypassClosedOrder = hasPermission('Weighing', ['bypass_closed_order']);
 
-            if (!$canBypassClosedOrder && $transactionStatus == 'Sales') {
+            if (!$canBypassClosedOrder && in_array($transactionStatus, ['Sales', 'LocalSO'], true)) {
                 if ($closed_so_stmt = $db->prepare("SELECT status FROM Sales_Order WHERE order_no=? AND customer_code=? AND product_code=? AND deleted='0' LIMIT 1")) {
                     $closed_so_stmt->bind_param('sss', $purchaseOrder, $customerCode, $productCode);
                     $closed_so_stmt->execute();
@@ -714,7 +729,7 @@ if (isset($_POST['transactionId'], $_POST['transactionStatus'], $_POST['weightTy
                 }
             }
 
-            if (!$canBypassClosedOrder && $transactionStatus == 'Purchase') {
+            if (!$canBypassClosedOrder && in_array($transactionStatus, ['Purchase', 'LocalPO'], true)) {
                 if ($closed_po_stmt = $db->prepare("SELECT status FROM Purchase_Order WHERE po_no=? AND supplier_code=? AND raw_mat_code=? AND deleted='0' LIMIT 1")) {
                     $closed_po_stmt->bind_param('sss', $purchaseOrder, $supplierCode, $rawMaterialCode);
                     $closed_po_stmt->execute();
