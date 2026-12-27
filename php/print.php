@@ -103,6 +103,8 @@ if(isset($_POST['userID'], $_POST["file"])){
                 //$transDateOnly = date('Y-m-d', strtotime($transDate));
                 $remarks = $row['remarks'];
                 $plantCode = $row['plant_code'];
+                $unitPrice = number_format((float) $row['unit_price'], 2);
+                $totalPrice = number_format((float) $row['total_price'], 2);
                 $message = '';
 
                 $queryPlantAddr = "SELECT *  FROM Plant WHERE plant_code='$plantCode'";
@@ -288,8 +290,10 @@ if(isset($_POST['userID'], $_POST["file"])){
                 }
                 else{
                     if($type == 'Sales'){
+                        $isCashSale = ($row['customer_type'] ?? '') === 'Cash';
                         if ($prePrintStatus == 'N'){
-                            $message = '<html>
+                            $message = '
+                                        <html>
                                             <head>
                                                 <!-- Bootstrap CSS -->
                                                 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
@@ -453,12 +457,11 @@ if(isset($_POST['userID'], $_POST["file"])){
                                                                         </td>
                                                                     </tr>
                                                                     <tr>
-                                                                        <td colspan="2" style="border: 0px solid black; padding-bottom: 40px;font-size: 13px;">
-                                                                            <div class="row">
-                                                                                <div class="col-12">
-                                                                                    <span><b>Weighted by :</b></span>
-                                                                                    <span style="margin-left: 15px">'.$weightBy.'</span>
-                                                                                </div>
+                                                                        <td colspan="2" style="border: 0px solid black; padding-bottom: '.($isCashSale ? 30 : 40).'px;font-size: 13px;">
+                                                                            <div style="display: grid; grid-template-columns: max-content max-content 1fr; column-gap: 6px;">
+                                                                                <b>Weighted by</b><b>:</b><span>'.$weightBy.'</span>'.($isCashSale ? '
+                                                                                <b>Unit Price</b><b>:</b><span>'.$unitPrice.'</span>
+                                                                                <b>Total Price</b><b>:</b><span>'.$totalPrice.'</span>' : '').'
                                                                             </div>
                                                                         </td>
                                                                     </tr>
@@ -477,10 +480,12 @@ if(isset($_POST['userID'], $_POST["file"])){
                                                     </div>
                                                 </div>
                                             </body>
-                                        </html>';
+                                        </html>
+                            ';
                         }
                         else{
-                            $message = '<html>
+                            $message = '
+                                        <html>
                                             <head>
                                                 <!-- Bootstrap CSS -->
                                                 <link href="assets/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
@@ -651,12 +656,11 @@ if(isset($_POST['userID'], $_POST["file"])){
                                                                         </td>
                                                                     </tr>
                                                                     <tr>
-                                                                        <td colspan="2" style="border: 0; padding-bottom: 60px;font-size: 13px;">
-                                                                            <br><br><div class="row">
-                                                                                <div class="col-12">
-                                                                                    <span class="hideElement"><b>Weighted by :</b></span>
-                                                                                    <span style="margin-left: -35px">'.$weightBy.'</span>
-                                                                                </div>
+                                                                        <td colspan="2" style="border: 0px solid black; padding-bottom: '.($isCashSale ? 30 : 40).'px;font-size: 13px;">
+                                                                            <div style="display: grid; grid-template-columns: max-content max-content 1fr; column-gap: 6px;">
+                                                                                <b>Weighted by</b><b>:</b><span>'.$weightBy.'</span>'.($isCashSale ? '
+                                                                                <b>Unit Price</b><b>:</b><span>'.$unitPrice.'</span>
+                                                                                <b>Total Price</b><b>:</b><span>'.$totalPrice.'</span>' : '').'
                                                                             </div>
                                                                         </td>
                                                                     </tr>
@@ -666,7 +670,8 @@ if(isset($_POST['userID'], $_POST["file"])){
                                                     </div>
                                                 </div>
                                             </body>
-                                        </html>';
+                                        </html>
+                            ';
                         }
                         
                         $select_stmt->close();
