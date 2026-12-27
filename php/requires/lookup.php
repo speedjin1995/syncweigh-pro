@@ -5,6 +5,28 @@ function convertDatetimeToDate($datetime){
     return $date->format('d/m/Y'); 
 }
 
+// Build an "and column IN (...)" filter from a multi-select value (array or comma separated string)
+function buildCodeInFilter($db, $column, $value) {
+    if (!is_array($value)) {
+        $value = explode(',', (string)$value);
+    }
+
+    $codes = array();
+    foreach ($value as $code) {
+        $code = trim($code);
+
+        if ($code !== '' && $code !== '-') {
+            $codes[] = "'" . mysqli_real_escape_string($db, $code) . "'";
+        }
+    }
+
+    if (count($codes) === 0) {
+        return '';
+    }
+
+    return " and ".$column." IN (" . implode(',', $codes) . ")";
+}
+
 function searchCustomerByCode($value, $db) {
     $id = '';
 

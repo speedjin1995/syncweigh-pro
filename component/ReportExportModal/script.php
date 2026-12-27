@@ -39,7 +39,8 @@
         form.find('#destination').val($('#destinationSearch').val() ? $('#destinationSearch').val() : '');
         form.find('#plant').val($('#plantSearch').val() ? $('#plantSearch').val() : '');
         form.find('#batchDrum').val($('#batchDrumSearch').val() ? $('#batchDrumSearch').val() : '');
-        form.find('#soNo').val($('#soSearch').val() ? $('#soSearch').val() : '');
+        // Purchase report uses #poSearch, the other report pages use #soSearch
+        form.find('#soNo').val($('#soSearch').val() || $('#poSearch').val() || '');
     }
 
     // Post an export form and open the generated report in a new tab
