@@ -379,13 +379,16 @@ if (!empty($data['data'])) {
             $productUomRow = mysqli_fetch_assoc($productUomDetail);
 
             if (empty($productUomRow)){
-                $errMsg = "Product UOM for product code: ".$ProductCode." and UOM: KG doesn't exist in master data.";
-                $errorSoProductArray[] = $errMsg;
-                continue;
-            }else{                
-                $OrderQuantity = $ConvertedOrderQuantity / $productUomRow['rate']; // conver to kg
-                $conversionRate = (float)$productUomRow['rate'];
+                if (strtoupper(searchUnitById($productRow['basic_uom'], $db)) === 'MT') {
+                    $productUomRow = ['rate' => 0.001];
+                } else {
+                    $errMsg = "Product UOM for product code: ".$ProductCode." and UOM: KG doesn't exist in master data.";
+                    $errorSoProductArray[] = $errMsg;
+                    continue;
+                }
             }
+            $OrderQuantity = $ConvertedOrderQuantity / $productUomRow['rate']; // convert to kg
+            $conversionRate = (float)$productUomRow['rate'];
         }
 
         # Checking for existing Order No.
