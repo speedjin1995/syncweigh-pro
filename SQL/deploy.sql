@@ -4402,3 +4402,12 @@ $$
 DELIMITER ;
 
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('production_qty_code', 'Production Quantity', '生产数量', 'Kuantiti Produksi', 'உற்பத்தி அளவு');
+
+-- 29/12/2026 --
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES
+('print_stock_take_code', 'Print Stock Take', '打印库存盘点', 'Cetak Kiraan Stok', 'स्टक गणना प्रिन्ट गर्नुहोस्'),
+('select_report_type_code', 'Select the report type', '选择报告类型', 'Pilih jenis laporan', 'रिपोर्टको प्रकार छान्नुहोस्'),
+('daily_stock_analysis_code', 'Daily Stock Analysis', '每日库存分析', 'Analisis Stok Harian', 'दैनिक स्टक विश्लेषण'),
+('daily_stock_analysis_desc_code', 'Download bitumen, LFO and diesel usage as Excel', '以 Excel 下载沥青、LFO 和柴油用量', 'Muat turun penggunaan bitumen, LFO dan diesel dalam Excel', 'बिटुमेन, LFO र डिजेल प्रयोग Excel मा डाउनलोड गर्नुहोस्'),
+('fiber_additive_stock_code', 'Fiber & Additive Stock', '纤维和添加剂库存', 'Stok Gentian & Bahan Tambah', 'फाइबर र एडिटिभ स्टक'),
+('fiber_additive_stock_desc_code', 'Print fiber and additive stock form', '打印纤维和添加剂库存表', 'Cetak borang stok gentian dan bahan tambah', 'फाइबर र एडिटिभ स्टक फारम प्रिन्ट गर्नुहोस्');

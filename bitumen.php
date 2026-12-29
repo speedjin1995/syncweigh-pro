@@ -797,6 +797,37 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 </div><!-- /.modal-content -->
             </div><!-- /.modal-dialog -->
         </div><!-- /.modal -->
+        <style>
+            #printModal .modal-content { border: 0; border-radius: 16px; }
+            #printModal .report-option { display: flex; gap: 16px; width: 100%; padding: 18px; margin-bottom: 12px; text-align: left; background: #fff; border: 1px solid #e2e5ec; border-radius: 12px; }
+            #printModal .report-option:hover, #printModal .report-option:focus-visible { background: #f0f9f6; border-color: #57a58b; outline: none; }
+            #printModal .report-option i { font-size: 22px; line-height: 1; color: #57a58b; }
+        </style>
+        <div class="modal fade" id="printModal" tabindex="-1" aria-labelledby="printModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-body p-4">
+                        <h4 class="mb-1" id="printModalTitle"><?=t('print_stock_take_code')?></h4>
+                        <p class="text-muted mb-4"><?=t('select_report_type_code')?></p>
+                        <button type="button" class="report-option" data-url="php/printStockDeclaration.php">
+                            <i class="ri-table-line" aria-hidden="true"></i>
+                            <span>
+                                <span class="d-block fs-16 fw-medium text-dark"><?=t('daily_stock_analysis_code')?></span>
+                                <span class="text-muted"><?=t('daily_stock_analysis_desc_code')?></span>
+                            </span>
+                        </button>
+                        <button type="button" class="report-option" data-url="php/printFiberAdditiveStock.php">
+                            <i class="ri-file-list-3-line" aria-hidden="true"></i>
+                            <span>
+                                <span class="d-block fs-16 fw-medium text-dark"><?=t('fiber_additive_stock_code')?></span>
+                                <span class="text-muted"><?=t('fiber_additive_stock_desc_code')?></span>
+                            </span>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary w-100 mt-2" data-bs-dismiss="modal"><?=t('cancel_code')?></button>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="modal fade" id="cancelModal">
             <div class="modal-dialog">
                 <div class="modal-content">
@@ -1159,15 +1190,15 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 <input type="text" class="form-control" id="fibreName" name="fibreName" style="background-color:white;" required>
             </td>
             <td>
-                <input type="number" class="form-control" id="fibreType" name="fibreType" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0.00" required>
+                <input type="number" class="form-control" id="fibreType" name="fibreType" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0" required>
             </td>
             <td>
                 <input type="number" class="form-control" id="fibreNoOfBags" name="fibreNoOfBags" min="0" onkeydown="return event.key !== '-'" style="background-color:white;" value="0" required>
             </td>
             <td>
-                <input type="number" class="form-control" id="fibreQty" name="fibreQty" style="background-color:white;" value="0.00" readonly>
+                <input type="number" class="form-control" id="fibreQty" name="fibreQty" style="background-color:white;" value="0" readonly>
             </td>
-            <td class="d-flex justify-content-center">
+            <td>
                 <button class="btn btn-danger" id="remove" style="background-color: #f06548;">
                     <i class="fa fa-times"></i>
                 </button>
@@ -1593,6 +1624,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#addModal').find('#fibreBagsForta').val(0);
             $('#addModal').find('#fibreQtyForta').val(0.00);
             $('#fibreTable').html('');
+            addDefaultFibres();
             $('#addModal').find('#40mm').val("");
             $('#addModal').find('#28mm').val("");
             $('#addModal').find('#20mm').val("");
@@ -2637,10 +2669,13 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $(this).parents("tr").remove();
 
             $("#fibreTable tr").each(function (index) {
-                $(this).find('input[name^="fibreNo"]').val(index + 1);
+                $(this).find('input[name^="fibreNo["]').val(index + 1);
             });
+        });
 
-            fibreCount--;
+        $('#printModal').on('click', '.report-option', function () {
+            window.open($(this).data('url') + '?id=' + $('#printModal').data('id'), '_blank');
+            $('#printModal').modal('hide');
         });
 
         // Event delegation for order weight to calculate fibreQty for each fibre type
@@ -3600,6 +3635,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         fibreCount++;
                     }
                 }
+                addDefaultFibres();
 
                 // Remaining Fields Processing
                 $('#addModal').find('#40mm').val(obj.message.fortymm);
@@ -3677,7 +3713,27 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
     }
 
     function printDeclaration(id) {
-        window.open('php/printStockDeclaration.php?id=' + id, '_blank');
+        $('#printModal').data('id', id).modal('show');
+    }
+
+    // Older records hold these products as hand-typed rows, so match on name before adding
+    function addDefaultFibres() {
+        var normalise = name => name.replace(/\s+/g, '').toUpperCase();
+
+        ['VE Additive', 'RW Plus', 'Asphalt +', 'Evotherm'].forEach(function (name) {
+            var $row = $('#fibreTable .details').filter(function () {
+                return normalise($(this).find('input[name^="fibreName"]').val()) === normalise(name);
+            }).first();
+
+            if (!$row.length) {
+                $('#addFibre').trigger('click');
+                $row = $('#fibreTable .details:last');
+            }
+            $row.find('input[name^="fibreName"]').val(name).prop('readonly', true);
+            $row.find('button').remove();
+            // Saved zeros come back as "0.00"; show 0 like the rows above
+            $row.find('input[type="number"]').filter((i, el) => Number(el.value) === 0).val(0);
+        });
     }
     </script>
 </body>
