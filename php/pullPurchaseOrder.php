@@ -375,14 +375,16 @@ if (!empty($data['data'])) {
             $rawMatUomRow = mysqli_fetch_assoc($rawMatUomDetail);
 
             if (empty($rawMatUomRow)){
-                $errMsg = "Raw Material UOM for raw material code: ".$RawMaterialCode." and UOM: KG doesn't exist in master data.";
-                $errorSoProductArray[] = $errMsg;
-                continue;
+                if (strtoupper(searchUnitById($rawMatRow['basic_uom'], $db)) === 'MT') {
+                    $rawMatUomRow = ['rate' => 0.001];
+                } else {
+                    $errMsg = "Raw Material UOM for raw material code: ".$RawMaterialCode." and UOM: KG doesn't exist in master data.";
+                    $errorSoProductArray[] = $errMsg;
+                    continue;
+                }
             }
-            else{                
-                $SupplierQuantity = $ConvertedSupplierQuantity / $rawMatUomRow['rate'];
-                $conversionRate = (float)$rawMatUomRow['rate'];
-            }
+            $SupplierQuantity = $ConvertedSupplierQuantity / $rawMatUomRow['rate'];
+            $conversionRate = (float)$rawMatUomRow['rate'];
         }
 
         # Checking for existing PO No.
