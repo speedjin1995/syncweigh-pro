@@ -51,6 +51,7 @@ if(isset($_POST['userID'])){
                     }
                 }
                 $message['sixtysevn'] = $sixtySeventyRows;
+                $message['bitumenLevelUnit'] = $sixtySeventyTemp[0]["bitumenLevelUnit"] ?? 'mm';
                 $message['bitumenIncoming'] = $sixtySeventyTemp["bitumenIncoming"] ?? 0;
                 $message['totalSixtySeventy'] = $sixtySeventyTemp["totalSixtySeventy"] ?? 0;
                 $message['totalTemp'] = $sixtySeventyTemp["totalTemperature"] ?? 0;
@@ -85,6 +86,7 @@ if(isset($_POST['userID'])){
                     }
                 }
                 $message['lfo'] = $lfoRows;
+                $message['lfoLevelUnit'] = $lfoTemp[0]["lfoLevelUnit"] ?? 'm';
                 $message['previousLfoReading'] = $lfoTemp["previousLfoReading"] ?? 0;
                 $message['lfoIncoming'] = $lfoTemp["lfoIncoming"] ?? 0;
                 $message['lfoLastMeterReading'] = $lfoTemp["lfoLastMeterReading"] ?? 0;
@@ -130,6 +132,7 @@ if(isset($_POST['userID'])){
                     }
                 }
                 $message['diesel'] = $dieselRows;
+                $message['dieselLevelUnit'] = $dieselTemp[0]["dieselLevelUnit"] ?? 'm';
                 $message['dieselIncoming'] = $dieselTemp["dieselIncoming"] ?? 0;
                 $message['previousDieselReading'] = $dieselTemp["previousDieselReading"] ?? 0;
                 $message['totalDiesel'] = $dieselTemp["totalDiesel"] ?? 0;

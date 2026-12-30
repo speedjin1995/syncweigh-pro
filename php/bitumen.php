@@ -73,6 +73,27 @@ if (empty($_POST["bitumenIncoming"])) {
     $bitumenIncoming = trim($_POST["bitumenIncoming"]);
 }
 
+// Levels are saved in mm (bitumen) or m (LFO / diesel) whatever unit the form showed
+// The unit is kept in each tank row: insertStockTakeLog.php reads every top-level LFO key as a tank
+function postedLevelUnit($field, $default)
+{
+    $unit = $_POST[$field] ?? '';
+    return in_array($unit, array('mm', 'cm', 'm'), true) ? $unit : $default;
+}
+
+function convertLevel($value, $from, $to)
+{
+    if ($from === $to || !is_numeric($value)) {
+        return $value;
+    }
+    $mm = array('mm' => 1, 'cm' => 10, 'm' => 1000);
+    return (string) round($value * $mm[$from] / $mm[$to], 6);
+}
+
+$bitumenLevelUnit = postedLevelUnit('bitumenLevelUnit', 'mm');
+$lfoLevelUnit = postedLevelUnit('lfoLevelUnit', 'm');
+$dieselLevelUnit = postedLevelUnit('dieselLevelUnit', 'm');
+
 if (!empty($_POST["no"]) && count($_POST["no"]) > 0) {
     $sixtySeventyData = [];
     $no = $_POST["no"];
@@ -92,7 +113,8 @@ if (!empty($_POST["no"]) && count($_POST["no"]) > 0) {
             "bitumenStatus" => $bitumenStatus[$key],
             "temperature" => $temp[$key],
             "level" => $level[$key],
-            "actualLevel" => $actualLevel[$key],
+            "actualLevel" => convertLevel($actualLevel[$key], $bitumenLevelUnit, 'mm'),
+            "bitumenLevelUnit" => $bitumenLevelUnit,
             "sixtyseventy" => $sixtyseventy[$key],
         );
     }
@@ -168,8 +190,9 @@ if (!empty($_POST["lfoNo"]) && count($_POST["lfoNo"]) > 0) {
             "lfoName" => $lfoName[$key],
             "lfoStatus" => $lfoStatus[$key],
             "lfoIncomingVolume" => $lfoIncomingVolume[$key],
-            "lfoLevel" => $lfoLevel[$key],
-            "lfoActualLevel" => $lfoActualLevel[$key],
+            "lfoLevel" => convertLevel($lfoLevel[$key], $lfoLevelUnit, 'm'),
+            "lfoActualLevel" => convertLevel($lfoActualLevel[$key], $lfoLevelUnit, 'm'),
+            "lfoLevelUnit" => $lfoLevelUnit,
             "lfoVolume" => $lfoVolume[$key],
             "lfoWeight" => $lfoWeight[$key]
         );
@@ -316,8 +339,9 @@ if (!empty($_POST["dieselNo"]) && count($_POST["dieselNo"]) > 0) {
             "dieselName" => $dieselName[$key],
             "dieselStatus" => $dieselStatus[$key],
             "dieselIncomingVolume" => $dieselIncomingVolume[$key],
-            "dieselLevel" => $dieselLevel[$key],
-            "dieselActualLevel" => $dieselActualLevel[$key],
+            "dieselLevel" => convertLevel($dieselLevel[$key], $dieselLevelUnit, 'm'),
+            "dieselActualLevel" => convertLevel($dieselActualLevel[$key], $dieselLevelUnit, 'm'),
+            "dieselLevelUnit" => $dieselLevelUnit,
             "dieselVolume" => $dieselVolume[$key],
             // "dieselSupplier" => $dieselSupplier[$key],
             // "dieselUsage" => $dieselUsage[$key],

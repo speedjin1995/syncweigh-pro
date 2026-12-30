@@ -71,6 +71,33 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         .modal-header {
             padding: var(1rem, 1rem) !important;
         }
+
+        /* Level unit picker reads as header text: Level (m) */
+        .form-select.level-unit {
+            display: inline-block;
+            width: auto;
+            field-sizing: content;
+            height: auto;
+            padding: 0 14px 0 0;
+            border: 0;
+            border-radius: 2px;
+            background-color: transparent;
+            background-position: right center;
+            background-size: 10px 8px;
+            font: inherit;
+            color: inherit;
+            vertical-align: baseline;
+            cursor: pointer;
+        }
+
+        .form-select.level-unit:hover {
+            text-decoration: underline;
+        }
+
+        .form-select.level-unit:focus-visible {
+            outline: 1px solid currentColor;
+            outline-offset: 0;
+        }
     </style>
 </head>
 
@@ -355,8 +382,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                             <th><?=t('name_code')?></th>
                                                             <th><?=t('status_code')?></th>
                                                             <th><?=t('temperature_code')?> (&deg;C)</th>
-                                                            <th><?=t('level_code')?> (mm)</th>
-                                                            <th><?=t('actual_level_code')?> (mm)</th>
+                                                            <th class="text-nowrap">
+                                                                <?=t('level_code')?> (<select class="form-select level-unit" id="bitumenLevelUnit" name="bitumenLevelUnit" data-unit="mm" aria-label="<?=t('level_code')?> (mm / cm / m)">
+                                                                    <option value="mm" selected>mm</option>
+                                                                    <option value="cm">cm</option>
+                                                                    <option value="m">m</option>
+                                                                </select>)
+                                                            </th>
+                                                            <th><?=t('actual_level_code')?> (<span id="bitumenLevelUnitText">mm</span>)</th>
                                                             <th>MT</th>
                                                             <th><?=t('action_code')?></th>
                                                         </tr>
@@ -401,8 +434,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                             <th><?=t('name_code')?></th>
                                                             <th><?=t('status_code')?></th>
                                                             <th><?=t('incoming_code')?> (&#76;)</th>
-                                                            <th><?=t('level_code')?> (m)</th>
-                                                            <th><?=t('actual_level_code')?> (m)</th>
+                                                            <th class="text-nowrap">
+                                                                <?=t('level_code')?> (<select class="form-select level-unit" id="lfoLevelUnit" name="lfoLevelUnit" data-unit="m" aria-label="<?=t('level_code')?> (mm / cm / m)">
+                                                                    <option value="mm">mm</option>
+                                                                    <option value="cm">cm</option>
+                                                                    <option value="m" selected>m</option>
+                                                                </select>)
+                                                            </th>
+                                                            <th><?=t('actual_level_code')?> (<span id="lfoLevelUnitText">m</span>)</th>
                                                             <th><?=t('volume_code')?> (&#76;)</th>
                                                             <th><?=t('weight_code')?> (MT)</th>
                                                             <th><?=t('action_code')?></th>
@@ -466,8 +505,14 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                                                             <th><?=t('name_code')?></th>
                                                             <th><?=t('status_code')?></th>
                                                             <th><?=t('incoming_code')?> (&#76;)</th>
-                                                            <th><?=t('level_code')?> (m)</th>
-                                                            <th><?=t('actual_level_code')?> (m)</th>
+                                                            <th class="text-nowrap">
+                                                                <?=t('level_code')?> (<select class="form-select level-unit" id="dieselLevelUnit" name="dieselLevelUnit" data-unit="m" aria-label="<?=t('level_code')?> (mm / cm / m)">
+                                                                    <option value="mm">mm</option>
+                                                                    <option value="cm">cm</option>
+                                                                    <option value="m" selected>m</option>
+                                                                </select>)
+                                                            </th>
+                                                            <th><?=t('actual_level_code')?> (<span id="dieselLevelUnitText">m</span>)</th>
                                                             <th><?=t('volume_code')?> (&#76;)</th>
                                                             <!-- <th>MT</th> -->
                                                             <th><?=t('action_code')?></th>
@@ -1582,6 +1627,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             $('#addModal').find('#bitumenIncoming').val(0);
             // $('#addModal').find('#totalTemp').val(0);
             $('#addModal').find('#totalLevel').val(0);
+            setLevelUnit('bitumenLevelUnit', 'mm');
+            setLevelUnit('lfoLevelUnit', 'm');
+            setLevelUnit('dieselLevelUnit', 'm');
             $('#lfoTable').html('');
             $('#addModal').find('#previousLfoReading').val(0);
             $('#addModal').find('#lfoLastMeterReading').val(0);
@@ -1845,6 +1893,23 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             }
         });
 
+        // Level unit changed: convert what is shown, no recalculation (keeps volumes typed in by hand)
+        $("#addModal").on('change', '.level-unit', function(){
+            var from = $(this).attr('data-unit');
+            var to = $(this).val();
+            setLevelUnit(this.id, to);
+
+            if (this.id === 'bitumenLevelUnit'){
+                $('#bitumenTable').find('select[id^="level"]').each(function(){
+                    fillLevelSelect($(this), $(this).val());
+                });
+            }
+
+            $(this).closest('table').find('input[id^="lfoLevel"], input[id^="dieselLevel"], input[id^="actualLevel"], input[id^="lfoActualLevel"], input[id^="dieselActualLevel"]').each(function(){
+                $(this).val(convertLevel($(this).val(), from, to));
+            });
+        });
+
         /* Bitumen Table Start */
         // Find and remove selected table rows for bitumenTable
         $("#bitumenTable").on('click', 'button[id^="remove"]', function () {
@@ -1874,7 +1939,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="actualLevel"]').val(actualLevel.toFixed(2));
+            row.find('input[id^="actualLevel"]').val(formatLevel(actualLevel, 'mm', $('#bitumenLevelUnit').val()));
             
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
@@ -1905,7 +1970,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="actualLevel"]').val(actualLevel.toFixed(2));
+            row.find('input[id^="actualLevel"]').val(formatLevel(actualLevel, 'mm', $('#bitumenLevelUnit').val()));
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
@@ -1936,7 +2001,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="actualLevel"]').val(actualLevel.toFixed(2));
+            row.find('input[id^="actualLevel"]').val(formatLevel(actualLevel, 'mm', $('#bitumenLevelUnit').val()));
 
             // Calculate Weight MT
             if (plantId && batchDrum && actualLevel && temp){
@@ -2029,7 +2094,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var batchDrum = $('#batchDrum').val();
             var row = $(this).closest('tr');
             var status = $(this).val();
-            var level = row.find('input[id^="lfoLevel"]').val();
+            var level = convertLevel(row.find('input[id^="lfoLevel"]').val(), $('#lfoLevelUnit').val(), 'm');
             var height = parseFloat(row.find('input[id^="lfoHeight"]').val()) || 0;
             var diameter = parseFloat(row.find('input[id^="lfoDiameter"]').val()) || 0;
             var length = parseFloat(row.find('input[id^="lfoLength"]').val()) || 0;
@@ -2040,7 +2105,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="lfoActualLevel"]').val(actualLevel.toFixed(2));  
+            row.find('input[id^="lfoActualLevel"]').val(formatLevel(actualLevel, 'm', $('#lfoLevelUnit').val()));  
             
             // Calculate Weight MT
             if (actualLevel){
@@ -2062,7 +2127,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var batchDrum = $('#batchDrum').val();
             var row = $(this).closest('tr');
             var status = row.find('select[id^="lfoStatus"]').val();
-            var level = $(this).val();
+            var level = convertLevel($(this).val(), $('#lfoLevelUnit').val(), 'm');
             var height = parseFloat(row.find('input[id^="lfoHeight"]').val()) || 0;
             var diameter = parseFloat(row.find('input[id^="lfoDiameter"]').val()) || 0;
             var length = parseFloat(row.find('input[id^="lfoLength"]').val()) || 0;
@@ -2073,7 +2138,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="lfoActualLevel"]').val(actualLevel.toFixed(2));  
+            row.find('input[id^="lfoActualLevel"]').val(formatLevel(actualLevel, 'm', $('#lfoLevelUnit').val()));  
 
             // Calculate Weight MT
             if (actualLevel){
@@ -2197,7 +2262,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var batchDrum = $('#batchDrum').val();
             var row = $(this).closest('tr');
             var status = $(this).val();
-            var level = row.find('input[id^="dieselLevel"]').val();
+            var level = convertLevel(row.find('input[id^="dieselLevel"]').val(), $('#dieselLevelUnit').val(), 'm');
             var height = parseFloat(row.find('input[id^="dieselHeight"]').val()) || 0;
             var diameter = parseFloat(row.find('input[id^="dieselDiameter"]').val()) || 0;
             var length = parseFloat(row.find('input[id^="dieselLength"]').val()) || 0;
@@ -2208,7 +2273,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="dieselActualLevel"]').val(actualLevel.toFixed(2));  
+            row.find('input[id^="dieselActualLevel"]').val(formatLevel(actualLevel, 'm', $('#dieselLevelUnit').val()));  
             
             // Calculate Weight MT
             if (actualLevel){
@@ -2240,7 +2305,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             var batchDrum = $('#batchDrum').val();
             var row = $(this).closest('tr');
             var status = row.find('select[id^="dieselStatus"]').val();
-            var level = $(this).val();
+            var level = convertLevel($(this).val(), $('#dieselLevelUnit').val(), 'm');
             var height = parseFloat(row.find('input[id^="dieselHeight"]').val()) || 0;
             var diameter = parseFloat(row.find('input[id^="dieselDiameter"]').val()) || 0;
             var length = parseFloat(row.find('input[id^="dieselLength"]').val()) || 0;
@@ -2251,7 +2316,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 actualLevel = calculateActualLevel(status, level, height);
             }
 
-            row.find('input[id^="dieselActualLevel"]').val(actualLevel.toFixed(2));  
+            row.find('input[id^="dieselActualLevel"]').val(formatLevel(actualLevel, 'm', $('#dieselLevelUnit').val()));  
 
             // Calculate Weight MT
             if (actualLevel){
@@ -3040,6 +3105,27 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
         return actualLevel;
     }
 
+    // Levels are saved and calculated in mm (bitumen) or m (LFO / diesel); the unit is display only
+    function convertLevel(value, from, to) {
+        if (value === null || value === undefined || value === '' || from === to) {
+            return value;
+        }
+        if (!parseFloat(value)) {
+            return '0.00';
+        }
+        var mm = { mm: 1, cm: 10, m: 1000 };
+        return String(parseFloat((parseFloat(value) * mm[from] / mm[to]).toFixed(6)));
+    }
+
+    function formatLevel(level, from, to) {
+        return parseFloat(convertLevel(level, from, to)).toFixed(to === 'm' ? 3 : 2);
+    }
+
+    function setLevelUnit(id, unit) {
+        $('#' + id).val(unit).attr('data-unit', unit);
+        $('#' + id + 'Text').text(unit);
+    }
+
     function calculateBitumenWeight(plantId, batchDrum, level, temp, assetId, callback){
         $.post('php/calculateBitumen.php', {
             plantId: plantId,
@@ -3161,6 +3247,9 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
             value = String(value);
         }
 
+        // Option value stays in mm, only the text follows the unit
+        var unit = $('#bitumenLevelUnit').val();
+
         $sel.empty().append($('<option>').val('0.00').text('0.00'));
         var found = (value === '0.00');
 
@@ -3175,11 +3264,11 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                 found = true;
             }
 
-            $sel.append($('<option>').val(level).text(level));
+            $sel.append($('<option>').val(level).text(convertLevel(level, 'mm', unit)));
         });
 
         if (!found) {
-            $sel.append($('<option>').val(value).text(value));
+            $sel.append($('<option>').val(value).text(convertLevel(value, 'mm', unit)));
         }
 
         if (!$sel.hasClass('select2-hidden-accessible')) {
@@ -3372,6 +3461,10 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                     getIncoming(obj.message.plant_code, obj.message.batch_drum, formatDate4(new Date(obj.message.declaration_datetime)));
                 }
 
+                setLevelUnit('bitumenLevelUnit', obj.message.bitumenLevelUnit);
+                setLevelUnit('lfoLevelUnit', obj.message.lfoLevelUnit);
+                setLevelUnit('dieselLevelUnit', obj.message.dieselLevelUnit);
+
                 // Bitumen Table Processing
                 $('#bitumenTable').html('');
                 bitumenCount = 0;
@@ -3390,7 +3483,7 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         $("#bitumenTable").find('#bitumenStatus:last').attr('name', 'bitumenStatus['+bitumenCount+']').attr("id", "bitumenStatus" + bitumenCount).val(item.bitumenStatus || '');
                         $("#bitumenTable").find('#temp:last').attr('name', 'temp['+bitumenCount+']').attr("id", "temp" + bitumenCount).css("text-align", "center").val(item.temperature);
                         fillLevelSelect($("#bitumenTable").find('#level:last').attr('name', 'level['+bitumenCount+']').attr("id", "level" + bitumenCount).css("text-align", "center"), item.level);
-                        $("#bitumenTable").find('#actualLevel:last').attr('name', 'actualLevel['+bitumenCount+']').attr("id", "actualLevel" + bitumenCount).css("text-align", "center").val(item.actualLevel || '0.00');
+                        $("#bitumenTable").find('#actualLevel:last').attr('name', 'actualLevel['+bitumenCount+']').attr("id", "actualLevel" + bitumenCount).css("text-align", "center").val(convertLevel(item.actualLevel || '0.00', 'mm', $('#bitumenLevelUnit').val()));
                         $("#bitumenTable").find('#sixtyseventy:last').attr('name', 'sixtyseventy['+bitumenCount+']').attr("id", "sixtyseventy" + bitumenCount).css("text-align", "center").val(item.sixtyseventy);
 
                         // Hidden fields
@@ -3426,8 +3519,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         $("#lfoTable").find('#lfoName:last').attr('name', 'lfoName['+lfoCount+']').attr("id", "lfoName" + lfoCount).css("text-align", "center").val(item.lfoName);
                         $("#lfoTable").find('#lfoStatus:last').attr('name', 'lfoStatus['+lfoCount+']').attr("id", "lfoStatus" + lfoCount).val(item.lfoStatus);
                         $("#lfoTable").find('#lfoIncomingVolume:last').attr('name', 'lfoIncomingVolume['+lfoCount+']').attr("id", "lfoIncomingVolume" + lfoCount).val(item.lfoIncomingVolume);
-                        $("#lfoTable").find('#lfoLevel:last').attr('name', 'lfoLevel['+lfoCount+']').attr("id", "lfoLevel" + lfoCount).css("text-align", "center").val(item.lfoLevel);
-                        $("#lfoTable").find('#lfoActualLevel:last').attr('name', 'lfoActualLevel['+lfoCount+']').attr("id", "lfoActualLevel" + lfoCount).css("text-align", "center").val(item.lfoActualLevel);
+                        $("#lfoTable").find('#lfoLevel:last').attr('name', 'lfoLevel['+lfoCount+']').attr("id", "lfoLevel" + lfoCount).css("text-align", "center").val(convertLevel(item.lfoLevel, 'm', $('#lfoLevelUnit').val()));
+                        $("#lfoTable").find('#lfoActualLevel:last').attr('name', 'lfoActualLevel['+lfoCount+']').attr("id", "lfoActualLevel" + lfoCount).css("text-align", "center").val(convertLevel(item.lfoActualLevel, 'm', $('#lfoLevelUnit').val()));
                         $("#lfoTable").find('#lfoVolume:last').attr('name', 'lfoVolume['+lfoCount+']').attr("id", "lfoVolume" + lfoCount).css("text-align", "center").val(item.lfoVolume);
                         $("#lfoTable").find('#lfoWeight:last').attr('name', 'lfoWeight['+lfoCount+']').attr("id", "lfoWeight" + lfoCount).css("text-align", "center").val(item.lfoWeight);
 
@@ -3472,8 +3565,8 @@ if ($row = mysqli_fetch_assoc($dieselCheck)) {
                         $("#dieselTable").find('#dieselName:last').attr('name', 'dieselName['+dieselCount+']').attr("id", "dieselName" + dieselCount).css("text-align", "center").val(item.dieselName);
                         $("#dieselTable").find('#dieselStatus:last').attr('name', 'dieselStatus['+dieselCount+']').attr("id", "dieselStatus" + dieselCount).val(item.dieselStatus);
                         $("#dieselTable").find('#dieselIncomingVolume:last').attr('name', 'dieselIncomingVolume['+dieselCount+']').attr("id", "dieselIncomingVolume" + dieselCount).val(item.dieselIncomingVolume);
-                        $("#dieselTable").find('#dieselLevel:last').attr('name', 'dieselLevel['+dieselCount+']').attr("id", "dieselLevel" + dieselCount).css("text-align", "center").val(item.dieselLevel);
-                        $("#dieselTable").find('#dieselActualLevel:last').attr('name', 'dieselActualLevel['+dieselCount+']').attr("id", "dieselActualLevel" + dieselCount).css("text-align", "center").val(item.dieselActualLevel);
+                        $("#dieselTable").find('#dieselLevel:last').attr('name', 'dieselLevel['+dieselCount+']').attr("id", "dieselLevel" + dieselCount).css("text-align", "center").val(convertLevel(item.dieselLevel, 'm', $('#dieselLevelUnit').val()));
+                        $("#dieselTable").find('#dieselActualLevel:last').attr('name', 'dieselActualLevel['+dieselCount+']').attr("id", "dieselActualLevel" + dieselCount).css("text-align", "center").val(convertLevel(item.dieselActualLevel, 'm', $('#dieselLevelUnit').val()));
                         $("#dieselTable").find('#dieselVolume:last').attr('name', 'dieselVolume['+dieselCount+']').attr("id", "dieselVolume" + dieselCount).css("text-align", "center").val(item.dieselVolume);
                         $("#dieselTable").find('#dieselWeight:last').attr('name', 'dieselWeight['+dieselCount+']').attr("id", "dieselWeight" + dieselCount).css("text-align", "center").val(item.dieselWeight);
                         // $("#dieselTable").find('#dieselSupplier:last').attr('name', 'dieselSupplier['+dieselCount+']').attr("id", "dieselSupplier" + dieselCount).css("text-align", "center").val(item.dieselSupplier).trigger('change');

@@ -176,7 +176,7 @@ function bulkRefreshRecord($db, $service, $record, $lfoRawMatCode, $dieselRawMat
         $row = $lfo[$key];
         $asset = bulkGetAsset($db, $row['lfoAssetId'] ?? 0);
         $actualLevel = bulkActualLevel($row['lfoStatus'] ?? '', $row['lfoLevel'] ?? '', floatval($asset['height'] ?? 0));
-        $lfo[$key]['lfoActualLevel'] = bulkFixed($actualLevel, 2);
+        $lfo[$key]['lfoActualLevel'] = bulkFixed($actualLevel, 3);
         if ($actualLevel != 0) {
             $result = $service->calculateLiquid($lfoRawMatCode,floatval($asset['diameter'] ?? 0), floatval($asset['length'] ?? 0), $actualLevel, $plantId, $batchDrum);
             $lfo[$key]['lfoVolume'] = bulkFixed($result['volumeLitres'], 0);
@@ -203,7 +203,7 @@ function bulkRefreshRecord($db, $service, $record, $lfoRawMatCode, $dieselRawMat
         $row = $diesel[$key];
         $asset = bulkGetAsset($db, $row['dieselAssetId'] ?? 0);
         $actualLevel = bulkActualLevel($row['dieselStatus'] ?? '', $row['dieselLevel'] ?? '', floatval($asset['height'] ?? 0));
-        $diesel[$key]['dieselActualLevel'] = bulkFixed($actualLevel, 2);
+        $diesel[$key]['dieselActualLevel'] = bulkFixed($actualLevel, 3);
         if ($actualLevel != 0) {
             $result = $service->calculateLiquid($dieselRawMatCode,floatval($asset['diameter'] ?? 0), floatval($asset['length'] ?? 0), $actualLevel, $plantId, $batchDrum);
             $diesel[$key]['dieselVolume'] = bulkFixed($result['volumeLitres'], 0);
